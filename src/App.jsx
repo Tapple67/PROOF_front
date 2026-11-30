@@ -1,0 +1,57 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { AdminLayout, CompanyLayout, PersonalLayout, getRole } from './components/ui';
+import { Login, RoleSelect } from './pages/Auth';
+import Home from './pages/personal/Home';
+import Documents from './pages/personal/Documents';
+import { SpaceEdit, SpaceImporting, SpaceMap } from './pages/personal/Space';
+import { RecommendProgress, RecommendResult } from './pages/personal/Recommend';
+import { Compare, EvidencePage, PostingDetail } from './pages/personal/Posting';
+import CoverLetter from './pages/personal/CoverLetter';
+import { Applications, Apply } from './pages/personal/Apply';
+import { Applicants, CompanyHome, CompanySignup, PostingNew, Submission } from './pages/company/Company';
+import { AdminApplications, Companies, Dashboard, Queue, Reports } from './pages/admin/Admin';
+/** 시연용 권한 확인: 역할이 다르면 역할 선택 화면으로 */
+function Guard({ role, children }) {
+    return getRole() === role ? <>{children}</> : <Navigate to="/" replace/>;
+}
+export default function App() {
+    return (<BrowserRouter>
+      <Routes>
+        <Route path="/" element={<RoleSelect />}/>                {/* 00 */}
+        <Route path="/login" element={<Login />}/>                {/* P01 */}
+        <Route path="/c/signup" element={<CompanySignup />}/>     {/* C01 */}
+
+        <Route path="/p" element={<Guard role="PERSONAL"><PersonalLayout /></Guard>}>
+          <Route index element={<Home />}/>                                   {/* P02 */}
+          <Route path="documents" element={<Documents />}/>                   {/* P03 */}
+          <Route path="space/importing" element={<SpaceImporting />}/>        {/* P04 */}
+          <Route path="space" element={<SpaceMap />}/>                        {/* P05 */}
+          <Route path="space/:nodeId" element={<SpaceEdit />}/>               {/* P06 */}
+          <Route path="recommend/progress" element={<RecommendProgress />}/>  {/* P07 · P08 */}
+          <Route path="recommend" element={<RecommendResult />}/>             {/* P09 */}
+          <Route path="postings/:postingId" element={<PostingDetail />}/>     {/* P10 */}
+          <Route path="cover-letter" element={<CoverLetter />}/>              {/* P11 */}
+          <Route path="analyses/:analysisId" element={<EvidencePage />}/>     {/* P12 */}
+          <Route path="compare" element={<Compare />}/>                       {/* P13 */}
+          <Route path="apply/:postingId" element={<Apply />}/>                {/* P14 */}
+          <Route path="applications" element={<Applications />}/>             {/* P15 */}
+        </Route>
+
+        <Route path="/c" element={<Guard role="COMPANY"><CompanyLayout /></Guard>}>
+          <Route index element={<CompanyHome />}/>                            {/* C02 */}
+          <Route path="postings/new" element={<PostingNew />}/>               {/* C03 */}
+          <Route path="applicants" element={<Applicants />}/>                 {/* C04 */}
+          <Route path="applications/:applicationId" element={<Submission />}/>{/* C05 */}
+        </Route>
+
+        <Route path="/a" element={<Guard role="ADMIN"><AdminLayout /></Guard>}>
+          <Route index element={<Dashboard />}/>                              {/* A01 */}
+          <Route path="companies" element={<Companies />}/>                   {/* A02 */}
+          <Route path="reports" element={<Reports />}/>                       {/* A03 */}
+          <Route path="applications" element={<AdminApplications />}/>        {/* A05 */}
+          <Route path="queue" element={<Queue />}/>                           {/* A06 */}
+        </Route>
+        <Route path="*" element={<Navigate to="/" replace/>}/>
+      </Routes>
+    </BrowserRouter>);
+}

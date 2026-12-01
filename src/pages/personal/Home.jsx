@@ -1,6 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { getRecommendation, rateClass } from '../../api/api';
-import { CardHead, OrgIcon, Rate, useLoad } from '../../components/ui';
+import { CardHead, OrgIcon, Rate, loginName, useLoad } from '../../components/ui';
 // P02 · 홈 · 준비 현황 (HOME-01)
 export default function Home() {
     const nav = useNavigate();
@@ -9,7 +9,7 @@ export default function Home() {
     return (<>
       <section className="hero">
         <div>
-          <div className="eyebrow">FOR SEOYUN</div>
+          <div className="eyebrow">FOR {loginName('SEOYUN')}</div>
           <h2>관심 공고 4개 중 3개에서 ‘테스트 코드’ 요건이 누락이에요</h2>
           <p>같은 자료로 여러 공고를 비교했어요. 반복해서 부족한 요건부터 고치면 여러 공고가 함께 좋아져요.</p>
           <div className="row">

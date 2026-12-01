@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { addNode, getSpace, updateNode } from '../../api/api';
-import { CardHead, PageHead, useLoad, useToast } from '../../components/ui';
+import { CardHead, PageHead, loginName, useLoad, useToast } from '../../components/ui';
 // 단계별 진행 화면 (P04 · P07 · P08 공용)
 export function Progress({ title, desc, steps, onDone }) {
     const [i, setI] = useState(0);
@@ -69,7 +69,7 @@ export function SpaceMap() {
       </div>
       <div className="mindmap">
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">{lines.map((l, i) => <path key={i} d={curve(l)} fill="none" stroke="#c9d6e3" strokeWidth="1.5"/>)}</svg>
-        <div className="node root" style={{ left: '50%', top: '50%' }}>김서윤<div className="s">신입 백엔드 개발자</div></div>
+        <div className="node root" style={{ left: '50%', top: '50%' }}>{loginName('김서윤')}<div className="s">신입 백엔드 개발자</div></div>
         {placed.map(({ n, x, y }) => (<div key={n.nodeId} className={`node ${n.nodeType === 'CATEGORY' ? 'cat' : ''}`} style={{ left: `${(x / W) * 100}%`, top: y }} onClick={() => n.nodeType === 'ITEM' && nav(`/p/space/${n.nodeId}`)}>
             {n.title}{n.isEdited && <span className="badge b-yellow" style={{ marginLeft: 6 }}>수정됨</span>}<div className="s">{n.content}</div>
           </div>))}

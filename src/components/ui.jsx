@@ -1,10 +1,26 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { KIND, VERDICT, kindClass, rateClass } from '../api/api';
+import { clearAccessToken, getLoginUser } from '../api/http';
+/** 로그인한 회원 이름. 시연 역할 선택으로 들어와 로그인 정보가 없으면 시안 이름(fallback) */
+export const loginName = (fallback) => getLoginUser()?.name || fallback;
+/** 로그인한 기업 담당자의 회사 이름 (없으면 fallback) */
+export const loginCompanyName = (fallback) => {
+    const u = getLoginUser();
+    return u ? u.company?.name : fallback;
+};
 import logoNavy from '../assets/logo.svg';
 import logoWhite from '../assets/logo-white.svg';
 export const getRole = () => localStorage.getItem('proof.role');
-export const setRole = (r) => (r ? localStorage.setItem('proof.role', r) : localStorage.removeItem('proof.role'));
+// 역할을 지우면(역할 전환 · 로그아웃) 저장된 로그인 토큰도 같이 지운다
+export const setRole = (r) => {
+    if (r) {
+        localStorage.setItem('proof.role', r);
+    } else {
+        localStorage.removeItem('proof.role');
+        clearAccessToken();
+    }
+};
 // 피그마 'PROOF 로고' 이미지. 어두운 배경에서는 white
 export function Logo({ tag, white }) {
     return <span className="logo"><img src={white ? logoWhite : logoNavy} alt="PROOF"/>{tag && <span className="tag">{tag}</span>}</span>;
@@ -29,7 +45,7 @@ export function PersonalLayout() {
         <nav className="nav">{PERSONAL_NAV.map(([to, l]) => <NavLink key={to} to={to}>{l}</NavLink>)}</nav>
         <div className="right">
           <input className="search" placeholder="⌕ 기업, 직무, 기술 검색"/>
-          <span className="avatar">서</span><b>김서윤</b>
+          <span className="avatar">{loginName('김서윤').charAt(0)}</span><b>{loginName('김서윤')}</b>
           <RoleSwitch />
         </div>
       </div></header>
@@ -37,12 +53,19 @@ export function PersonalLayout() {
       <Footer />
     </div>);
 }
+// 기업 상단: 회사 이름 · 담당자 이름 (회사 이름이 없으면 담당자 이름만)
+function CompanyWho() {
+    const company = loginCompanyName('모노랩스');
+    const name = loginName('정하린');
+    const label = company ? `${company} · ${name}` : name;
+    return <><span className="avatar">{label.charAt(0)}</span><b>{label}</b></>;
+}
 export function CompanyLayout() {
     return (<div className="shell">
       <header className="header"><div className="container">
         <NavLink to="/c"><Logo tag="기업"/></NavLink>
         <nav className="nav">{COMPANY_NAV.map(([to, l]) => <NavLink key={to} to={to} end={to === '/c'}>{l}</NavLink>)}</nav>
-        <div className="right"><span className="avatar">M</span><b>모노랩스 · 정하린</b><RoleSwitch /></div>
+        <div className="right"><CompanyWho /><RoleSwitch /></div>
       </div></header>
       <main className="main"><div className="container"><Outlet /></div></main>
       <Footer />
@@ -63,7 +86,7 @@ export function AdminLayout() {
         <div className="bottom"><a href="#" onClick={e => { e.preventDefault(); setRole(null); nav('/'); }}>⇄ 역할 전환</a></div>
       </aside>
       <div className="admin-main">
-        <div className="admin-top">관리자 / <b>운영 콘솔</b><div className="right"><input className="search" placeholder="지원자 · 기업 검색"/>운영팀 · 박관리</div></div>
+        <div className="admin-top">관리자 / <b>운영 콘솔</b><div className="right"><input className="search" placeholder="지원자 · 기업 검색"/>운영팀 · {loginName('박관리')}</div></div>
         <div className="admin-body"><Outlet /></div>
       </div>
     </div>);

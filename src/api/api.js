@@ -3,6 +3,27 @@
  * 백엔드가 준비되면 각 함수 안을 fetch(`/api/v1/...`)로 바꾸면 화면 코드는 그대로 씁니다.
  */
 import * as db from './data';
+import { request, setAccessToken, setLoginUser } from './http';
+
+// ---------------------------------------------------------------- 실제 백엔드 연결
+/** 개인 회원가입 — { email, password, name } → { userId, email, name, role } */
+export const signUp = (form) => request('/api/v1/auth/signup', { method: 'POST', body: form });
+
+/**
+ * 로그인 — { email, password } → { accessToken, expiresIn, user: { userId, name, role, companyId, company } }
+ * 받은 Access Token을 저장해서 이후 요청에 Authorization: Bearer로 붙인다.
+ */
+export const login = async ({ email, password }) => {
+    const data = await request('/api/v1/auth/login', { method: 'POST', body: { email, password } });
+    setAccessToken(data.accessToken);
+    setLoginUser(data.user);
+    return data;
+};
+
+/** 내 정보 조회 (토큰 필요) — { userId, email, name, role, companyRole, company } */
+export const getMe = () => request('/api/v1/users/me');
+
+// ---------------------------------------------------------------- 목 데이터 (백엔드 준비 전)
 const wait = (v, ms = 150) => new Promise(r => setTimeout(() => r(structuredClone(v)), ms));
 export const getPosting = (id) => wait(db.postings.find(p => p.postingId === id)); // POST-02
 export const getPostings = () => wait(db.postings); // POST-01

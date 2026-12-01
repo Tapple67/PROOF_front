@@ -1,6 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AdminLayout, CompanyLayout, PersonalLayout, getRole } from './components/ui';
-import { Login, RoleSelect } from './pages/Auth';
+import { Login, RoleSelect, Signup } from './pages/Auth';
 import Home from './pages/personal/Home';
 import Documents from './pages/personal/Documents';
 import { SpaceEdit, SpaceImporting, SpaceMap } from './pages/personal/Space';
@@ -19,6 +19,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<RoleSelect />}/>                {/* 00 */}
         <Route path="/login" element={<Login />}/>                {/* P01 */}
+        <Route path="/signup" element={<Signup />}/>
         <Route path="/c/signup" element={<CompanySignup />}/>     {/* C01 */}
 
         <Route path="/p" element={<Guard role="PERSONAL"><PersonalLayout /></Guard>}>

@@ -41,16 +41,19 @@ export const setLoginUser = (user) => sessionStorage.setItem(USER_KEY, JSON.stri
 
 export async function request(path, { method = 'GET', body, headers = {} } = {}) {
     const token = getAccessToken();
+    // FormData(파일 업로드)는 그대로 보내고 Content-Type을 넣지 않는다 — 브라우저가 multipart boundary를 붙인다
+    const isForm = body instanceof FormData;
+    const hasJson = body !== undefined && !isForm;
     let res;
     try {
         res = await fetch(path, {
             method,
             headers: {
-                ...(body !== undefined && { 'Content-Type': 'application/json' }),
+                ...(hasJson && { 'Content-Type': 'application/json' }),
                 ...(token && { Authorization: `Bearer ${token}` }),
                 ...headers,
             },
-            body: body !== undefined ? JSON.stringify(body) : undefined,
+            body: hasJson ? JSON.stringify(body) : body,
         });
     } catch {
         throw new ApiError(0, { code: 'NETWORK_ERROR', message: '서버에 연결할 수 없어요. 백엔드가 켜져 있는지 확인해 주세요.' });

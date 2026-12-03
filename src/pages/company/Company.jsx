@@ -1,28 +1,61 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { getAnalysis, getApplications, setApplicationStatus } from '../../api/api';
+import { getAnalysis, getApplications, setApplicationStatus, signUpCompany } from '../../api/api';
 import { requirements } from '../../api/data';
 import { EvidenceList } from '../../components/Evidence';
 import { CardHead, Logo, PageHead, Rate, setRole, useLoad, useToast } from '../../components/ui';
 const STATUS = { SUBMITTED: ['새 지원', 'b-gray'], REVIEWING: ['서류 검토', 'b-blue'], INTERVIEW: ['면접 제안', 'b-green'] };
-// C01 · 회원가입 · 인증 요청 (AUTH-02)
+// C01 · 기업 회원가입 · 인증 요청 — 사업자등록증을 올려 승인 대기로 가입한다
+const MAX_FILE = 10 * 1024 * 1024;
 export function CompanySignup() {
     const nav = useNavigate();
-    const [sent, setSent] = useState(false);
+    const [form, setForm] = useState({ companyName: '', businessRegNo: '', industry: '', name: '', email: '', password: '' });
+    const [file, setFile] = useState(null);
+    const [error, setError] = useState(null);
+    const [sending, setSending] = useState(false);
+    const [done, setDone] = useState(null);
+    const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+    const submit = async (e) => {
+        e.preventDefault();
+        setError(null);
+        // 10MB를 넘으면 보내기 전에 막는다 (서버도 413으로 막음)
+        if (file && file.size > MAX_FILE) {
+            setError({ message: '사업자등록증 파일은 10MB 이하만 올릴 수 있어요.', details: [] });
+            return;
+        }
+        setSending(true);
+        try {
+            setDone(await signUpCompany({ ...form, regCertFile: file }));
+        } catch (err) {
+            setError(err);
+        } finally {
+            setSending(false);
+        }
+    };
+    const fieldError = (k) => error?.details?.find(d => d.field === k)?.reason;
+    const field = (k, label, props = {}) => (<div className="field">
+        <label>{label}</label>
+        <input className="input" name={k} value={form[k]} onChange={set(k)} {...props}/>
+        {fieldError(k) && <p className="small" style={{ color: 'var(--red)', marginTop: 4 }}>{fieldError(k)}</p>}
+      </div>);
     return (<div className="role-page"><div className="card" style={{ width: 560, padding: 36 }}>
       <Logo tag="기업"/>
       <h2 style={{ margin: '18px 0 4px' }}>기업 회원가입 · 인증 요청</h2>
       <p className="small muted">사업자등록증을 확인한 뒤 관리자가 승인하면 공고를 게시할 수 있어요.</p>
-      {sent ? (<div className="info" style={{ marginTop: 18 }}><span className="i">✓</span><div><b>인증 요청을 보냈어요</b>보통 1영업일 안에 승인 결과를 메일로 알려드려요. (approvalStatus = PENDING)</div></div>) : (<div style={{ marginTop: 18 }}>
-          <div className="grid-2"><div className="field"><label>회사명</label><input className="input" defaultValue="모노랩스"/></div>
-            <div className="field"><label>사업자등록번호</label><input className="input" defaultValue="214-88-12345"/></div></div>
-          <div className="grid-2"><div className="field"><label>담당자 이름</label><input className="input" defaultValue="정하린"/></div>
-            <div className="field"><label>기업 내 역할</label><select className="input"><option>인사 담당</option><option>실무 담당자</option></select></div></div>
-          <div className="field"><label>회사 이메일</label><input className="input" defaultValue="harin@monolabs.example"/></div>
-          <div className="field"><label>비밀번호</label><input className="input" type="password"/></div>
-          <div className="field"><label>사업자등록증 (PDF · JPG · PNG, 10MB)</label><input className="input" type="file"/></div>
-          <button className="btn primary block" onClick={() => setSent(true)}>인증 요청</button>
-        </div>)}
+      {done ? (<div style={{ marginTop: 18 }}>
+          <div className="info"><span className="i">✓</span><div><b>가입 신청이 완료됐어요</b>{done.companyName} · {done.name}님, 관리자 승인 후 기업 기능을 쓸 수 있어요.</div></div>
+          <button className="btn primary block" style={{ marginTop: 16 }} onClick={() => nav('/login')}>로그인 화면으로</button>
+        </div>) : (<form style={{ marginTop: 18 }} onSubmit={submit} noValidate>
+          <div className="grid-2">{field('companyName', '회사명')}{field('businessRegNo', '사업자등록번호', { placeholder: '123-45-67890' })}</div>
+          <div className="grid-2">{field('name', '담당자 이름')}{field('industry', '업종 (선택)', { placeholder: '예: IT · 소프트웨어' })}</div>
+          {field('email', '회사 이메일', { type: 'email' })}
+          {field('password', '비밀번호', { type: 'password', placeholder: '8~64자, 영문 · 숫자 · 특수문자 포함' })}
+          <div className="field"><label>사업자등록증 (PDF · JPG · PNG, 10MB)</label>
+            <input className="input" type="file" name="regCertFile" accept=".pdf,.jpg,.jpeg,.png" onChange={e => setFile(e.target.files[0] || null)}/>
+            {fieldError('regCertFile') && <p className="small" style={{ color: 'var(--red)', marginTop: 4 }}>{fieldError('regCertFile')}</p>}</div>
+          {error && <p role="alert" className="small" style={{ color: 'var(--red)', marginBottom: 12 }}>{error.message}</p>}
+          <button className="btn primary block" disabled={sending}>{sending ? '보내는 중…' : '인증 요청'}</button>
+        </form>)}
       <div className="row small" style={{ marginTop: 14, justifyContent: 'center' }}>
         <a className="muted" onClick={() => { setRole('COMPANY'); nav('/c'); }} style={{ cursor: 'pointer' }}>승인된 계정으로 둘러보기</a><span className="muted">·</span><Link className="muted" to="/">시연 역할 선택</Link></div>
     </div></div>);

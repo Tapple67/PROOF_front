@@ -10,6 +10,21 @@ import { request, setAccessToken, setLoginUser } from './http';
 export const signUp = (form) => request('/api/v1/auth/signup', { method: 'POST', body: form });
 
 /**
+ * 기업 회원가입 (사업자등록증 업로드) — multipart/form-data
+ * { email, password, name, companyName, businessRegNo, industry?, regCertFile }
+ * → { userId, email, name, companyId, companyName, approvalStatus: 'PENDING' }
+ */
+export const signUpCompany = (form) => {
+    const fd = new FormData();
+    Object.entries(form).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && v !== '') {
+            fd.append(k, v);
+        }
+    });
+    return request('/api/v1/auth/signup/company', { method: 'POST', body: fd });
+};
+
+/**
  * 로그인 — { email, password } → { accessToken, expiresIn, user: { userId, name, role, companyId, company } }
  * 받은 Access Token을 저장해서 이후 요청에 Authorization: Bearer로 붙인다.
  */

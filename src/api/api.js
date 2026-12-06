@@ -7,11 +7,13 @@ export const signUp = (form) =>
 
 export const signUpCompany = (form) => {
     const fd = new FormData();
+
     Object.entries(form).forEach(([key, value]) => {
         if (value !== undefined && value !== null && value !== '') {
             fd.append(key, value);
         }
     });
+
     return request('/api/v1/auth/signup/company', { method: 'POST', body: fd });
 };
 
@@ -51,6 +53,17 @@ export const createGithubDocument = ({ title, repoUrl }) =>
         method: 'POST',
         body: { title, repoUrl },
     });
+
+// 기존 이력서·포트폴리오에 새 PDF 버전 추가
+export const addPdfVersion = (documentId, file) => {
+    const formData = new FormData();
+    formData.append('file', file);
+
+    return request(`/api/v1/documents/${documentId}/versions`, {
+        method: 'POST',
+        body: formData,
+    });
+};
 
 // 샘플 데이터 API
 const wait = (value, ms = 150) =>

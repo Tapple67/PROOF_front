@@ -1,57 +1,182 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { getDocuments } from '../../api/api';
-import { CardHead, PageHead, useLoad, useToast } from '../../components/ui';
-// P03 · 자료 등록 (DOC-01~09, SPACE-01)
+import { useEffect, useState } from 'react';
+import {
+    createGithubDocument,
+    createPdfDocument,
+    getDocuments,
+} from '../../api/api';
+import { CardHead, PageHead, useToast } from '../../components/ui';
+
+const types = {
+    RESUME: '이력서',
+    PORTFOLIO: '포트폴리오',
+    GITHUB: 'GitHub',
+};
+
+const statuses = {
+    PENDING: ['추출 대기', 'b-yellow'],
+    DONE: ['추출 완료', 'b-green'],
+    FAILED: ['추출 실패', 'b-red'],
+};
+
+const initialForm = { title: '', docType: 'RESUME', file: null, repoUrl: '' };
+
 export default function Documents() {
-    const nav = useNavigate();
-    const [docs] = useLoad(getDocuments);
-    const [checked, setChecked] = useState({ 11: true, 14: true, 10: true, 13: true, 15: true });
-    const [ocr, setOcr] = useState('공정 설비 12종의 측정값을 1분 단위로 수집하는 API를 설계했다. 센서 재전송으로 중복 저장이 발생해…');
+    const [docs, setDocs] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [listError, setListError] = useState('');
+    const [showForm, setShowForm] = useState(false);
+    const [form, setForm] = useState(initialForm);
+    const [saving, setSaving] = useState(false);
+    const [formError, setFormError] = useState('');
     const [toast, show] = useToast();
-    const github = docs?.filter(d => d.docType === 'GITHUB') ?? [];
-    const files = docs?.filter(d => d.docType !== 'GITHUB') ?? [];
-    return (<>
-      <PageHead title="마이페이지 · 내 자료" desc="등록한 자료에서 텍스트를 뽑아 공고 요건과 비교해요. 스캔한 PDF나 이미지 증빙도 OCR로 읽어요.">
-        <button className="btn primary" onClick={() => show('자료 추가 창을 열어요 (DOC-02 · DOC-03)')}>자료 추가</button>
-      </PageHead>
-      <div className="split">
-        <div className="col">
-          <div className="card">
-            <CardHead title="GitHub 저장소" sub="README · 코드 · PR 내용을 읽어요"/>
-            {github.map(d => (<div key={d.documentId} className="list-row" style={{ borderLeft: '2px solid var(--line)', paddingLeft: 14 }}>
-                <div><b>{d.title}</b><div className="small muted">{d.meta}</div></div><span className="spacer"/><span className="badge b-green">{d.status}</span>
-              </div>))}
-          </div>
-          <div className="card">
-            <CardHead title="문서" sub="PDF · 이미지 · 파일당 20MB"/>
-            {files.map(d => (<div key={d.documentId} className="list-row card" style={{ padding: '12px 16px', marginBottom: 10 }}>
-                <span className="badge b-blue" style={{ padding: '8px 6px' }}>PDF</span>
-                <div><b>{d.title}</b><div className="small muted">{d.meta}</div></div><span className="spacer"/><span className="badge b-green">{d.status}</span>
-              </div>))}
-          </div>
-          <div className="card">
-            <CardHead title="추출된 텍스트 확인" sub="포트폴리오_v3.pdf · p.5 (OCR)"/>
-            <div className="info" style={{ display: 'block', borderLeft: '3px solid var(--blue)' }}>
-              <b>추출 결과</b>
-              <textarea className="input" style={{ minHeight: 70, marginTop: 6, background: 'transparent', border: 'none', padding: 0 }} value={ocr} onChange={e => setOcr(e.target.value)}/>
-            </div>
-            <div className="row" style={{ marginTop: 10 }}><span className="small muted">잘못 읽힌 글자는 고칠 수 있어요. 고친 텍스트로 다시 비교해요.</span><span className="spacer"/>
-              <button className="btn" onClick={() => show('추출 텍스트를 저장했어요 (DOC-08)')}>저장</button></div>
-          </div>
-        </div>
-        <div className="col">
-          <div className="card">
-            <CardHead title="경험 공간으로 옮길 자료" sub="체크한 자료만 옮겨요"/>
-            {docs?.map(d => (<label key={d.documentId} className="list-row" style={{ cursor: 'pointer' }}>
-                <input type="checkbox" checked={!!checked[d.documentId]} onChange={e => setChecked({ ...checked, [d.documentId]: e.target.checked })}/>
-                {d.docType === 'GITHUB' ? `GitHub · ${d.title}` : d.title}<span className="spacer"/><span className="badge b-blue">비교에 사용</span>
-              </label>))}
-            <button className="btn primary block" style={{ marginTop: 12 }} onClick={() => nav('/p/space/importing')}>경험 공간으로 옮기기</button>
-          </div>
-          <div className="info"><span className="i">i</span><div><b>세 자료를 경험 공간으로 옮겨요</b>이력서 · 포트폴리오 · GitHub으로 나눠 마인드맵처럼 보여주고, 언제든 고칠 수 있어요.</div></div>
-        </div>
-      </div>
-      {toast}
-    </>);
+
+    async function loadDocuments() {
+        setLoading(true);
+        setListError('');
+        try {
+            setDocs(await getDocuments());
+        } catch (error) {
+            setListError(error.message);
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    useEffect(() => {
+        loadDocuments();
+    }, []);
+
+    function openForm() {
+        setForm(initialForm);
+        setFormError('');
+        setShowForm(true);
+    }
+
+    async function submit(event) {
+        event.preventDefault();
+        if (saving) return;
+        setFormError('');
+
+        const title = form.title.trim();
+        const repoUrl = form.repoUrl.trim();
+        if (!title) {
+            setFormError('자료 제목을 입력해 주세요.');
+            return;
+        }
+        if (form.docType === 'GITHUB' && !repoUrl) {
+            setFormError('GitHub 저장소 링크를 입력해 주세요.');
+            return;
+        }
+        if (form.docType !== 'GITHUB') {
+            if (!form.file || !form.file.name.toLowerCase().endsWith('.pdf')) {
+                setFormError('PDF 파일을 선택해 주세요.');
+                return;
+            }
+            if (form.file.size > 10 * 1024 * 1024) {
+                setFormError('파일은 10MB 이하만 올릴 수 있어요.');
+                return;
+            }
+        }
+
+        setSaving(true);
+        try {
+            if (form.docType === 'GITHUB') {
+                await createGithubDocument({ title, repoUrl });
+            } else {
+                await createPdfDocument({ title, docType: form.docType, file: form.file });
+            }
+            setShowForm(false);
+            show('자료를 등록했어요.');
+            await loadDocuments();
+        } catch (error) {
+            setFormError(error.message);
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    return (
+        <>
+            <PageHead title="마이페이지 · 내 자료" desc="이력서·포트폴리오 PDF와 GitHub README를 등록해요.">
+                <button type="button" className="btn primary" onClick={openForm} disabled={showForm || saving}>
+                    자료 추가
+                </button>
+            </PageHead>
+
+            {showForm && (
+                <section className="card" style={{ marginBottom: 16 }}>
+                    <CardHead title="자료 추가" />
+                    <form onSubmit={submit}>
+                        <fieldset disabled={saving} style={{ border: 0, padding: 0, margin: 0 }}>
+                            <div className="field">
+                                <label htmlFor="document-type">자료 종류</label>
+                                <select id="document-type" className="input" value={form.docType}
+                                    onChange={event => setForm({ ...form, docType: event.target.value, file: null, repoUrl: '' })}>
+                                    {Object.entries(types).map(([value, label]) => (
+                                        <option key={value} value={value}>{label}</option>
+                                    ))}
+                                </select>
+                            </div>
+                            <div className="field">
+                                <label htmlFor="document-title">자료 제목</label>
+                                <input id="document-title" className="input" maxLength={200} required
+                                    value={form.title} onChange={event => setForm({ ...form, title: event.target.value })} />
+                            </div>
+                            {form.docType === 'GITHUB' ? (
+                                <div className="field">
+                                    <label htmlFor="document-repo">공개 GitHub 저장소 링크</label>
+                                    <input id="document-repo" className="input" type="url" required maxLength={500}
+                                        placeholder="https://github.com/계정명/저장소명"
+                                        value={form.repoUrl} onChange={event => setForm({ ...form, repoUrl: event.target.value })} />
+                                </div>
+                            ) : (
+                                <div className="field">
+                                    <label htmlFor="document-file">PDF 파일 · 최대 10MB</label>
+                                    <input key={form.docType} id="document-file" className="input" type="file"
+                                        accept=".pdf,application/pdf" required
+                                        onChange={event => setForm({ ...form, file: event.target.files[0] ?? null })} />
+                                </div>
+                            )}
+                            {formError && <p role="alert">{formError}</p>}
+                            <div className="row">
+                                <button type="button" className="btn" onClick={() => setShowForm(false)}>취소</button>
+                                <button type="submit" className="btn primary">{saving ? '등록 중…' : '등록'}</button>
+                            </div>
+                        </fieldset>
+                    </form>
+                </section>
+            )}
+
+            <section className="card">
+                <CardHead title="등록한 자료" />
+                {loading && <p role="status">자료를 불러오는 중이에요.</p>}
+                {!loading && listError && (
+                    <div role="alert">
+                        <p>{listError}</p>
+                        <button type="button" className="btn" onClick={loadDocuments}>다시 불러오기</button>
+                    </div>
+                )}
+                {!loading && !listError && docs.length === 0 && <p>등록한 자료가 아직 없어요.</p>}
+                {!loading && !listError && docs.map(doc => {
+                    const version = doc.latestVersion;
+                    const [status, color] = statuses[version?.parseStatus] ?? ['상태 없음', 'b-gray'];
+                    return (
+                        <div className="list-row" key={doc.documentId}>
+                            <div>
+                                <b>{doc.title}</b>
+                                <div className="small muted">
+                                    {types[doc.docType] ?? doc.docType}
+                                    {version && ` · v${version.versionNo}`}
+                                    {version?.fileName && ` · ${version.fileName}`}
+                                </div>
+                            </div>
+                            <span className="spacer" />
+                            <span className={`badge ${color}`}>{status}</span>
+                        </div>
+                    );
+                })}
+            </section>
+            {toast}
+        </>
+    );
 }

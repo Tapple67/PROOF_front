@@ -1,74 +1,323 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { getAnswers, getSuggestions, setAllSuggestions, setSuggestion } from '../../api/api';
-import { CardHead, PageHead, useLoad } from '../../components/ui';
-import { Progress } from './Space';
-const REASON_TAG = { IMPROVE: ['보완', 'var(--yellow)'], TALENT: ['인재상', 'var(--blue)'], MISSING: ['누락', 'var(--red)'] };
-// P11 · 자기소개서 첨삭 피드백 (CL-03 · 05~10)
+import { useEffect, useState } from 'react';
+import { request } from '../../api/http';
+import { CardHead, PageHead } from '../../components/ui';
+
+const endpoint = '/api/v1/cover-letters';
+const emptyAnswer = { questionNo: 1, question: '', answer: '', charLimit: null };
+
+function versionLabel(version) {
+    return version.versionNo === 1 ? '최초 작성본' : `${version.versionNo - 1}차 수정본`;
+}
+
 export default function CoverLetter() {
-    const nav = useNavigate();
-    const [answers] = useLoad(getAnswers);
-    const [sugs, reload] = useLoad(getSuggestions);
-    const [qi, setQi] = useState(0);
-    const [oneByOne, setOneByOne] = useState(false);
-    const [running, setRunning] = useState(false);
-    if (running)
-        return <Progress title="첨삭을 반영하고 다시 분석하고 있어요" desc="자기소개서 v2를 저장하고 같은 공고로 분석해요 (CL-10)" steps={['자기소개서 v2 저장', '대기열 등록 · 1번째', '근거 찾기', '피드백 만들기']} onDone={() => nav('/p/compare')}/>;
-    if (!answers || !sugs)
-        return null;
-    const ans = answers[qi];
-    const mine = sugs.filter(s => s.answerId === ans.answerId);
-    const sOf = (id) => mine.find(s => s.suggestionId === id);
-    // 표시 규칙: 삭제 제안은 대기 중이면 빨간 줄, 반영하면 사라짐 / 추가 제안은 대기 중이면 초록, 되돌리면 사라짐
-    const visible = (s) => !s || !((s.changeType === 'DELETE' && s.status === 'APPLIED') || (s.changeType === 'ADD' && s.status === 'REVERTED'));
-    const style = (s) => (!s || s.status !== 'PENDING' ? '' : s.changeType === 'DELETE' ? 'del' : 'add');
-    const text = ans.parts.filter(p => { const s = sOf(p.suggestionId); return visible(s) && !(s?.changeType === 'DELETE' && s.status === 'PENDING'); }).map(p => p.text).join(' ');
-    const chars = text.length;
-    const act = async (id, st) => { await setSuggestion(id, st); reload(); };
-    return (<>
-      <PageHead title="자기소개서 첨삭 · 모노랩스 신입 백엔드 개발자" desc="공고 요건과 모노랩스 인재상에 맞춰 문장을 고쳐 드려요. 근거는 경험 공간에서만 가져와요.">
-        <button className="btn" onClick={() => nav('/p/space/51')}>경험 공간에서 근거 보기</button>
-        <button className="btn primary" onClick={() => setRunning(true)}>첨삭 반영하고 재분석</button>
-      </PageHead>
-      <div className="tabs">{answers.map((a, i) => <button key={a.answerId} className={`tab ${qi === i ? 'on' : ''}`} onClick={() => setQi(i)}>문항 {a.questionNo} · {a.question}</button>)}</div>
-      <div className="split">
-        <div className="card">
-          <CardHead title={`문항 ${ans.questionNo} · 첨삭 보기`} sub={`빨간 글자는 빼고, 초록 글자는 추가한 부분이에요 · ${chars.toLocaleString()} / ${ans.charLimit.toLocaleString()}자`}/>
-          <div className="letter">
-            {ans.parts.map((p, i) => {
-            const s = sOf(p.suggestionId);
-            if (!visible(s))
-                return null;
-            const cls = style(s);
-            return cls ? <span key={i} className={cls}>{p.text}</span> : <span key={i}>{p.text} </span>;
-        })}
-          </div>
-          {oneByOne && mine.filter(s => s.reasonType !== 'MISSING').map(s => (<div key={s.suggestionId} className="list-row small">
-              <span className={`badge ${s.changeType === 'DELETE' ? 'b-red' : 'b-green'}`}>{s.changeType === 'DELETE' ? '삭제' : '추가'}</span>
-              <span style={{ flex: 1 }}>{s.beforeText ?? s.afterText}</span>
-              <span className="muted">{s.status === 'PENDING' ? '대기' : s.status === 'APPLIED' ? '반영됨' : '되돌림'}</span>
-              <button className="btn" onClick={() => act(s.suggestionId, 'APPLIED')}>반영</button>
-              <button className="btn" onClick={() => act(s.suggestionId, 'REVERTED')}>되돌리기</button>
-            </div>))}
-          <div className="row" style={{ marginTop: 14 }}>
-            <button className="btn primary" onClick={async () => { await setAllSuggestions(ans.answerId, 'APPLIED'); reload(); }}>모두 반영</button>
-            <button className={`btn ${oneByOne ? 'primary' : ''}`} style={oneByOne ? { background: 'var(--navy)' } : {}} onClick={() => setOneByOne(!oneByOne)}>하나씩 보기</button>
-            <button className="btn" onClick={async () => { await setAllSuggestions(ans.answerId, 'REVERTED'); reload(); }}>원문으로 되돌리기</button>
-          </div>
-        </div>
-        <div className="col">
-          <div className="card"><CardHead title="왜 이렇게 고쳤나요"/>
-            {mine.length === 0 && <div className="small muted">이 문항은 첨삭 제안이 없어요.</div>}
-            {mine.map(s => (<div key={s.suggestionId} className={`reason ${s.reasonType}`}>
-                <div className="row"><b style={{ flex: 1 }}>{s.reason}</b><span className="small" style={{ color: REASON_TAG[s.reasonType][1], fontWeight: 700 }}>{REASON_TAG[s.reasonType][0]}</span></div>
-                <span className="muted">{s.reasonType === 'MISSING' ? '' : '근거: '}{s.evidencePath}</span>
-              </div>))}
-          </div>
-          <div className="card"><CardHead title="이 문항의 요건 반영"/>
-            <div className="kv"><dt>필수 요건</dt><dd><b>4개 중 {mine.some(s => s.status === 'APPLIED') ? 3 : 2}개 언급</b></dd><dt>인재상 키워드</dt><dd><b>3개 중 2개</b></dd><dt>글자 수</dt><dd><b>{chars.toLocaleString()} / {ans.charLimit.toLocaleString()}자</b></dd></div>
-          </div>
-          <div className="info"><span className="i">i</span><div><b>대신 지어내지 않아요</b>경험 공간에 있는 기록만 근거로 문장을 고쳐요.</div></div>
-        </div>
-      </div>
-    </>);
+    const [letters, setLetters] = useState([]);
+    const [postings, setPostings] = useState([]);
+    const [detail, setDetail] = useState(null);
+    const [mode, setMode] = useState('');
+    const [title, setTitle] = useState('');
+    const [postingId, setPostingId] = useState('');
+    const [answers, setAnswers] = useState([]);
+    const [error, setError] = useState('');
+    const [busy, setBusy] = useState(true);
+
+    useEffect(() => {
+        let active = true;
+
+        async function load() {
+            try {
+                const [saved, openPostings] = await Promise.all([
+                    request(endpoint),
+                    request('/api/v1/postings1'),
+                ]);
+
+                if (active) {
+                    setLetters(saved);
+                    setPostings(openPostings);
+                }
+            } catch (failure) {
+                if (active) setError(failure.message);
+            } finally {
+                if (active) setBusy(false);
+            }
+        }
+
+        load();
+        return () => { active = false; };
+    }, []);
+
+    async function run(action) {
+        setError('');
+        setBusy(true);
+
+        try {
+            await action();
+        } catch (failure) {
+            setError(failure.message);
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    function openEditor(nextMode) {
+        setMode(nextMode);
+        setTitle('');
+        setPostingId('');
+        setAnswers(nextMode === 'revise' ? detail.answers : [emptyAnswer]);
+        setError('');
+    }
+
+    function updateAnswer(index, field, value) {
+        setAnswers(current => current.map((item, i) =>
+            i === index ? { ...item, [field]: value } : item,
+        ));
+    }
+
+    function openLetter(documentId, versionId) {
+        return run(async () => {
+            const path = versionId
+                ? `${endpoint}/${documentId}?versionId=${versionId}`
+                : `${endpoint}/${documentId}`;
+
+            setDetail(await request(path));
+            setMode('');
+        });
+    }
+
+    function save(event) {
+        event.preventDefault();
+
+        return run(async () => {
+            let path = endpoint;
+            let body;
+
+            if (mode === 'copy') {
+                // 현재 화면에서 선택한 버전의 문항과 답변을 복사한다.
+                path += `/${detail.document.documentId}/versions/${detail.selectedVersion.versionId}/copy`;
+                body = { postingId: Number(postingId), title: title.trim() };
+            } else if (mode === 'revise') {
+                path += `/${detail.document.documentId}/versions`;
+                body = { answers };
+            } else {
+                body = { postingId: Number(postingId), title: title.trim(), answers };
+            }
+
+            const saved = await request(path, { method: 'POST', body });
+            setDetail(saved);
+            setLetters(current => [
+                saved.document,
+                ...current.filter(item => item.documentId !== saved.document.documentId),
+            ]);
+            setMode('');
+        });
+    }
+
+    const availablePostings = postings.filter(posting =>
+        mode !== 'copy' || posting.postingId !== detail?.document.postingId,
+    );
+
+    return (
+        <>
+            <PageHead
+                title="자기소개서"
+                desc="공고별 자소서를 작성하고 이전 수정본을 다른 공고의 초안으로 활용해요."
+            >
+                <button
+                    className="btn primary"
+                    type="button"
+                    disabled={busy || !!mode}
+                    onClick={() => openEditor('create')}
+                >
+                    자소서 작성
+                </button>
+            </PageHead>
+
+            {error && <p role="alert">{error}</p>}
+
+            <section className="card">
+                <CardHead title="내 자기소개서" />
+                {!busy && !error && letters.length === 0 && <p>저장한 자기소개서가 없어요.</p>}
+
+                {letters.map(letter => (
+                    <div className="list-row" key={letter.documentId}>
+                        <div>
+                            <b>{letter.title}</b>
+                            <div className="small muted">{letter.postingTitle}</div>
+                        </div>
+                        <span className="spacer" />
+                        <button
+                            type="button"
+                            className="btn"
+                            disabled={busy || !!mode}
+                            onClick={() => openLetter(letter.documentId)}
+                        >
+                            열기
+                        </button>
+                    </div>
+                ))}
+            </section>
+
+            {detail && (
+                <section className="card" style={{ marginTop: 16 }}>
+                    <CardHead title={detail.document.title} sub={detail.document.postingTitle} />
+
+                    <div className="row">
+                        <label htmlFor="letter-version">수정 이력</label>
+                        <select
+                            id="letter-version"
+                            value={detail.selectedVersion.versionId}
+                            disabled={busy || !!mode}
+                            onChange={event =>
+                                openLetter(detail.document.documentId, Number(event.target.value))
+                            }
+                        >
+                            {detail.versions.map(version => (
+                                <option value={version.versionId} key={version.versionId}>
+                                    {versionLabel(version)}
+                                </option>
+                            ))}
+                        </select>
+
+                        <button className="btn" type="button" disabled={busy || !!mode}
+                            onClick={() => openEditor('revise')}>
+                            수정본 추가
+                        </button>
+
+                        <button className="btn" type="button"
+                            disabled={busy || !!mode || detail.answers.length === 0}
+                            onClick={() => openEditor('copy')}>
+                            다른 공고에 복사
+                        </button>
+                    </div>
+
+                    {detail.answers.map(answer => (
+                        <div key={answer.questionNo}>
+                            <h3>문항 {answer.questionNo} · {answer.question}</h3>
+                            <p style={{ whiteSpace: 'pre-wrap' }}>{answer.answer}</p>
+                        </div>
+                    ))}
+                </section>
+            )}
+
+            {mode && (
+                <section className="card" style={{ marginTop: 16 }}>
+                    <CardHead title={
+                        mode === 'copy' ? '다른 공고에 복사'
+                            : mode === 'revise' ? '수정본 추가' : '자소서 작성'
+                    } />
+
+                    <form onSubmit={save}>
+                        <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0 }}>
+                            {mode !== 'revise' && (
+                                <>
+                                    <div className="field">
+                                        <label htmlFor="letter-posting">대상 공고</label>
+                                        <select
+                                            id="letter-posting"
+                                            className="input"
+                                            value={postingId}
+                                            required
+                                            onChange={event => setPostingId(event.target.value)}
+                                        >
+                                            <option value="">공고를 선택해 주세요</option>
+                                            {availablePostings.map(posting => (
+                                                <option key={posting.postingId} value={posting.postingId}>
+                                                    {posting.title}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+
+                                    <div className="field">
+                                        <label htmlFor="letter-title">자소서 제목</label>
+                                        <input
+                                            id="letter-title"
+                                            className="input"
+                                            value={title}
+                                            required
+                                            maxLength={200}
+                                            onChange={event => setTitle(event.target.value)}
+                                        />
+                                    </div>
+                                </>
+                            )}
+
+                            {mode === 'copy' ? (
+                                <p>
+                                    {versionLabel(detail.selectedVersion)}의 문항과 답변을 복사해요.
+                                    새 초안을 열고 대상 공고의 문항에 맞게 수정할 수 있어요.
+                                </p>
+                            ) : (
+                                <>
+                                    {answers.map((answer, index) => (
+                                        <div className="field" key={answer.questionNo}>
+                                            <label htmlFor={`question-${index}`}>
+                                                문항 {answer.questionNo}
+                                            </label>
+                                            <input
+                                                id={`question-${index}`}
+                                                className="input"
+                                                value={answer.question}
+                                                required
+                                                maxLength={300}
+                                                onChange={event =>
+                                                    updateAnswer(index, 'question', event.target.value)
+                                                }
+                                            />
+
+                                            <label htmlFor={`answer-${index}`}>답변</label>
+                                            <textarea
+                                                id={`answer-${index}`}
+                                                className="input"
+                                                value={answer.answer}
+                                                maxLength={10000}
+                                                onChange={event =>
+                                                    updateAnswer(index, 'answer', event.target.value)
+                                                }
+                                            />
+
+                                            {answers.length > 1 && (
+                                                <button
+                                                    className="btn"
+                                                    type="button"
+                                                    onClick={() => setAnswers(current =>
+                                                        current.filter((_, i) => i !== index),
+                                                    )}
+                                                >
+                                                    문항 삭제
+                                                </button>
+                                            )}
+                                        </div>
+                                    ))}
+
+                                    <button
+                                        className="btn"
+                                        type="button"
+                                        disabled={answers.length >= 30}
+                                        onClick={() => setAnswers(current => [
+                                            ...current,
+                                            {
+                                                ...emptyAnswer,
+                                                questionNo: Math.max(...current.map(item => item.questionNo)) + 1,
+                                            },
+                                        ])}
+                                    >
+                                        문항 추가
+                                    </button>
+                                </>
+                            )}
+
+                            <div className="row" style={{ marginTop: 12 }}>
+                                <button className="btn" type="button" onClick={() => setMode('')}>
+                                    취소
+                                </button>
+                                <button className="btn primary" type="submit">
+                                    {mode === 'copy' ? '초안 복사' : '저장'}
+                                </button>
+                            </div>
+                        </fieldset>
+                    </form>
+                </section>
+            )}
+        </>
+    );
 }

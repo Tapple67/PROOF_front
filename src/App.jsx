@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { restoreSession } from './api/api';
 import { AdminLayout, CompanyLayout, PersonalLayout, getRole } from './components/ui';
 import { Login, RoleSelect, Signup } from './pages/Auth';
 import Home from './pages/personal/Home';
@@ -15,6 +17,13 @@ function Guard({ role, children }) {
     return getRole() === role ? <>{children}</> : <Navigate to="/" replace/>;
 }
 export default function App() {
+    // 새로고침 · 새 탭이면 Refresh Token 쿠키로 로그인을 먼저 복원한 뒤 화면을 그린다 (가드가 역할을 보기 전에)
+    const [ready, setReady] = useState(false);
+    useEffect(() => {
+        restoreSession().finally(() => setReady(true));
+    }, []);
+    if (!ready)
+        return null;
     return (<BrowserRouter>
       <Routes>
         <Route path="/" element={<RoleSelect />}/>                {/* 00 */}

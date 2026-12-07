@@ -1,5 +1,7 @@
 import * as db from './data';
-import { request, setAccessToken, setLoginUser } from './http';
+import {
+    ROLE_KEY, clearAccessToken, getAccessToken, hasSession, refreshAccessToken, request, setAccessToken, setLoginUser,
+} from './http';
 
 // 회원 API
 export const signUp = (form) =>
@@ -29,6 +31,40 @@ export const login = async ({ email, password }) => {
 };
 
 export const getMe = () => request('/api/v1/users/me');
+
+/** 로그아웃 — 서버의 Refresh Token을 폐기하고(쿠키 만료) 프론트에 저장한 토큰 · 회원 정보 · 역할을 지운다 */
+export const logout = async () => {
+    try {
+        await request('/api/v1/auth/logout', { method: 'POST' });
+    } catch {
+        // 서버에서 실패해도(이미 만료 등) 프론트 정보는 지운다
+    } finally {
+        clearAccessToken();
+        localStorage.removeItem(ROLE_KEY);
+    }
+};
+
+/**
+ * 로그인 복원 — 새로고침 · 새 탭에서 Access Token이 없으면 Refresh Token 쿠키로 재발급받고 내 정보를 다시 받는다.
+ * 로그인한 적이 없으면 아무것도 하지 않는다 (시연 역할 선택 화면 등). 복원하면 true
+ */
+export const restoreSession = async () => {
+    if (getAccessToken() || !hasSession()) {
+        return Boolean(getAccessToken());
+    }
+    try {
+        await refreshAccessToken();
+        const me = await getMe();
+        setLoginUser({ userId: me.userId, name: me.name, role: me.role, companyId: me.company?.companyId ?? null, company: me.company });
+        localStorage.setItem(ROLE_KEY, me.role);
+        return true;
+    } catch {
+        // Refresh Token 없음 · 만료 · 서버 재시작 → 로그인 정보 정리 (로그인 화면으로는 보내지 않는다)
+        clearAccessToken();
+        localStorage.removeItem(ROLE_KEY);
+        return false;
+    }
+};
 
 // 내 자료 API
 export const getDocuments = () => request('/api/v1/documents');

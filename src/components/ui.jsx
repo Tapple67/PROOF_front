@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { KIND, VERDICT, getMe, kindClass, logout, rateClass } from '../api/api';
-import { ROLE_KEY, clearAccessToken, getAccessToken, getLoginUser, setLoginUser } from '../api/http';
-/** 로그인한 회원 이름. 시연 역할 선택으로 들어와 로그인 정보가 없으면 시안 이름(fallback) */
+import { ROLE_KEY, getAccessToken, getLoginUser, setLoginUser } from '../api/http';
+/** 로그인한 회원 이름 (회원 정보가 없으면 fallback) */
 export const loginName = (fallback) => getLoginUser()?.name || fallback;
 /** 로그인한 기업 담당자의 회사 이름 (없으면 fallback) */
 export const loginCompanyName = (fallback) => {
@@ -12,15 +12,9 @@ export const loginCompanyName = (fallback) => {
 import logoNavy from '../assets/logo.svg';
 import logoWhite from '../assets/logo-white.svg';
 export const getRole = () => localStorage.getItem(ROLE_KEY);
-// 역할을 지우면(역할 전환) 저장된 로그인 토큰도 같이 지운다
-export const setRole = (r) => {
-    if (r) {
-        localStorage.setItem(ROLE_KEY, r);
-    } else {
-        localStorage.removeItem(ROLE_KEY);
-        clearAccessToken();
-    }
-};
+export const setRole = (r) => localStorage.setItem(ROLE_KEY, r);
+/** 역할별 첫 화면 */
+export const HOME_BY_ROLE = { PERSONAL: '/p', COMPANY: '/c', ADMIN: '/a' };
 // 피그마 'PROOF 로고' 이미지. 어두운 배경에서는 white
 export function Logo({ tag, white }) {
     return <span className="logo"><img src={white ? logoWhite : logoNavy} alt="PROOF"/>{tag && <span className="tag">{tag}</span>}</span>;
@@ -32,24 +26,17 @@ function Footer() {
       <div>정규 프로젝트 2 · 짱짱2조 · 시연용 데이터</div>
     </div></footer>);
 }
-// 로그인했으면 '로그아웃'(서버 로그아웃 → 로그인 화면), 시연 역할 선택으로 들어왔으면 '역할 전환'
+// 로그아웃: 서버 로그아웃 → 로그인 화면
 function useSignOut() {
     const nav = useNavigate();
-    const loggedIn = Boolean(getAccessToken());
-    const run = async () => {
-        if (loggedIn) {
-            await logout();
-            nav('/login');
-        } else {
-            setRole(null);
-            nav('/');
-        }
+    return async () => {
+        await logout();
+        nav('/login');
     };
-    return [loggedIn ? '로그아웃' : '역할 전환', run];
 }
-function RoleSwitch() {
-    const [label, run] = useSignOut();
-    return <button className="btn" style={{ padding: '6px 12px', fontSize: 12 }} onClick={run}>{label}</button>;
+function SignOutButton() {
+    const signOut = useSignOut();
+    return <button className="btn" style={{ padding: '6px 12px', fontSize: 12 }} onClick={signOut}>로그아웃</button>;
 }
 const PERSONAL_NAV = [['/p/recommend', '공고 추천'], ['/p/space', '경험 공간'], ['/p/cover-letter', '자소서 첨삭'], ['/p/documents', '내 자료'], ['/p/applications', '지원 내역']];
 const COMPANY_NAV = [['/c', '채용 홈'], ['/c/postings/new', '공고 등록'], ['/c/applicants', '지원자']];
@@ -61,7 +48,7 @@ export function PersonalLayout() {
         <div className="right">
           <input className="search" placeholder="⌕ 기업, 직무, 기술 검색"/>
           <span className="avatar">{loginName('김서윤').charAt(0)}</span><b>{loginName('김서윤')}</b>
-          <RoleSwitch />
+          <SignOutButton />
         </div>
       </div></header>
       <main className="main"><div className="container"><Outlet /></div></main>
@@ -108,7 +95,7 @@ export function CompanyLayout() {
       <header className="header"><div className="container">
         <NavLink to="/c"><Logo tag="기업"/></NavLink>
         <nav className="nav">{COMPANY_NAV.map(([to, l]) => <NavLink key={to} to={to} end={to === '/c'}>{l}</NavLink>)}</nav>
-        <div className="right"><CompanyWho /><RoleSwitch /></div>
+        <div className="right"><CompanyWho /><SignOutButton /></div>
       </div></header>
       <main className="main"><div className="container"><ApprovalBanner /><Outlet /></div></main>
       <Footer />
@@ -120,13 +107,13 @@ const ADMIN_NAV = [
     ['시스템', [['/a/queue', '분석 큐 · 재시도']]],
 ];
 export function AdminLayout() {
-    const [signOutLabel, signOut] = useSignOut();
+    const signOut = useSignOut();
     return (<div className="admin">
       <aside className="sidebar">
         <div className="row"><Logo white/><div><b style={{ color: '#fff' }}>Admin</b><div className="sub">운영 콘솔</div></div></div>
         {ADMIN_NAV.map(([sec, items]) => (<div key={sec}><div className="sec">{sec}</div>
             {items.map(([to, l]) => <NavLink key={to} to={to} end={to === '/a'}>▢ {l}</NavLink>)}</div>))}
-        <div className="bottom"><a href="#" onClick={e => { e.preventDefault(); signOut(); }}>⇄ {signOutLabel}</a></div>
+        <div className="bottom"><a href="#" onClick={e => { e.preventDefault(); signOut(); }}>⇄ 로그아웃</a></div>
       </aside>
       <div className="admin-main">
         <div className="admin-top">관리자 / <b>운영 콘솔</b><div className="right"><input className="search" placeholder="지원자 · 기업 검색"/>운영팀 · {loginName('박관리')}</div></div>

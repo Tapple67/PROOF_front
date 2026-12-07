@@ -46,7 +46,7 @@ export const logout = async () => {
 
 /**
  * 로그인 복원 — 새로고침 · 새 탭에서 Access Token이 없으면 Refresh Token 쿠키로 재발급받고 내 정보를 다시 받는다.
- * 로그인한 적이 없으면 아무것도 하지 않는다 (시연 역할 선택 화면 등). 복원하면 true
+ * 로그인한 적이 없으면 아무것도 하지 않는다. 복원하면 true
  */
 export const restoreSession = async () => {
     if (getAccessToken() || !hasSession()) {

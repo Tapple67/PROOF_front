@@ -188,16 +188,8 @@ textarea.input { min-height: 140px; resize: vertical; }
 .node.add { color: var(--blue); border-style: dashed; }
 .node:hover { border-color: var(--blue); }
 
-/* 역할 선택 */
+/* 로그인 · 회원가입 배경 */
 .role-page { min-height: 100vh; display: grid; place-items: center; background: linear-gradient(160deg, #0f3a5c, #0f1e2e); }
-.role-box { width: 900px; color: #fff; text-align: center; }
-.role-box .logo { display: flex; justify-content: center; }
-.role-box .logo img { height: 44px; }
-.role-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 36px; }
-.role-card { background: #fff; color: var(--ink); border-radius: 14px; padding: 28px 24px; text-align: left; border: 2px solid transparent; }
-.role-card:hover { border-color: var(--blue); }
-.role-card h3 { font-size: 18px; margin: 10px 0 6px; }
-.role-card p { color: var(--ink-2); font-size: 13px; margin: 0 0 14px; }
 
 .toast { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 12px 22px; border-radius: 8px; font-size: 13px; z-index: 99; }
 .empty { text-align: center; padding: 40px 0; color: var(--ink-3); }

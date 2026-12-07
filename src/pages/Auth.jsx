@@ -61,7 +61,8 @@ export function Login() {
           {rejected
             ? <p style={{ margin: '12px 0 20px' }}>기업 가입이 반려됐어요.<br/><span className="small" style={{ color: 'var(--red)' }}>사유: {pendingCompany.reviewNote || '(사유 없음)'}</span></p>
             : <p style={{ margin: '12px 0 20px' }}>관리자 승인을 기다리고 있어요. 승인되면 기업 기능을 쓸 수 있어요.</p>}
-          <button className="btn block" onClick={() => { setRole(null); setPendingCompany(null); }}>로그아웃</button>
+          <button className="btn primary block" onClick={() => nav('/c')}>기업 화면 둘러보기</button>
+          <button className="btn block" style={{ marginTop: 8 }} onClick={() => { setRole(null); setPendingCompany(null); }}>로그아웃</button>
         </div></div>);
     }
     return (<div className="role-page"><form className="card" style={{ width: 420, padding: 36 }} onSubmit={submit} noValidate>

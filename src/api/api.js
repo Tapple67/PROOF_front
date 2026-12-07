@@ -157,17 +157,37 @@ export const setApplicationStatus = (id, status) => {
     return wait(application);
 };
 
-export const getCompanies = () => wait(db.companies);
-
-export const setApproval = (id, status) => {
-    const company = db.companies.find(item => item.companyId === id);
-    if (company) {
-        company.approvalStatus = status;
-    }
-    return wait(company);
+// 쿼리 문자열 만들기 — 빈 값은 뺀다
+const query = (params = {}) => {
+    const q = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && v !== '') {
+            q.append(k, v);
+        }
+    });
+    const s = q.toString();
+    return s ? `?${s}` : '';
 };
 
-export const getReports = () => wait(db.reports);
+/**
+ * 관리자: 기업 가입 신청 목록 (관리자 토큰 필요)
+ * { status: PENDING(기본)|APPROVED|REJECTED|ALL, keyword, page, size }
+ * → { content: [{ companyId, name, businessRegNo, industry, applicant, approvalStatus, createdAt, reviewNote, reviewedAt }], page, size, totalElements, totalPages }
+ */
+export const getCompanies = (params) => request(`/api/v1/admin/companies${query(params)}`);
+
+/** 관리자: 기업 승인 · 반려 — 반려는 사유 필수 → { companyId, approvalStatus, reviewNote, reviewedAt } */
+export const reviewCompany = (companyId, approvalStatus, reviewNote) =>
+    request(`/api/v1/admin/companies/${companyId}/approval`, {
+        method: 'PATCH',
+        body: { approvalStatus, reviewNote: reviewNote || null },
+    });
+
+/**
+ * 관리자: 신고 목록 (관리자 토큰 필요)
+ * { status: RECEIVED|IN_PROGRESS|DONE, targetType: POSTING|ANALYSIS, page, size } — 없으면 전체, 최신순
+ */
+export const getReports = (params) => request(`/api/v1/admin/reports${query(params)}`);
 
 export const handleReport = (id) => {
     const report = db.reports.find(item => item.reportId === id);

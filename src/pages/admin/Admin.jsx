@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { getApplications, getCompanies, getQueue, getReports, handleReport, postingOf, retryAnalysis, setApproval } from '../../api/api';
+import { getApplications, getCompanies, getQueue, getReports, postingOf, retryAnalysis, reviewCompany } from '../../api/api';
 import { CardHead, PageHead, useLoad, useToast } from '../../components/ui';
 const Num = ({ label, value, color, sub }) => (<div className="card"><div className="small muted">{label}</div><div className="rate mid" style={{ color }}>{value}</div>{sub && <div className="small muted">{sub}</div>}</div>);
 // A01 · 대시보드 · 운영 통계 (ADM-01)
@@ -27,39 +27,127 @@ export function Dashboard() {
       {toast}
     </>);
 }
-// A02 · 기업 가입 승인 (ADM-03 · 04 · 05)
-export function Companies() {
-    const [list, reload] = useLoad(getCompanies);
-    const [toast, show] = useToast();
-    if (!list)
+// 실제 백엔드에서 불러오는 목록 — 오류(로그인 필요 · 권한 없음 등)도 함께 돌려준다
+function useApi(fn, deps) {
+    const [state, setState] = useState({ data: null, error: null });
+    const [tick, setTick] = useState(0);
+    useEffect(() => {
+        let alive = true;
+        fn().then(data => alive && setState({ data, error: null }))
+            .catch(error => alive && setState({ data: null, error }));
+        return () => { alive = false; };
+    }, [...deps, tick]); // eslint-disable-line
+    return [state.data, state.error, () => setTick(t => t + 1), (data) => setState({ data, error: null })];
+}
+function LoadError({ error }) {
+    const needLogin = error.status === 401 || error.status === 403;
+    return (<div className="card"><p style={{ color: 'var(--red)' }}>{error.message}</p>
+      {needLogin && <p className="small muted" style={{ marginTop: 8 }}>관리자 계정으로 로그인해야 실제 데이터를 볼 수 있어요. <Link to="/login" style={{ textDecoration: 'underline' }}>로그인</Link></p>}
+    </div>);
+}
+const fmt = (t) => (t ? t.slice(0, 16).replace('T', ' ') : '');
+function Pager({ page, onPage }) {
+    if (!page || page.totalPages <= 1)
         return null;
-    const label = { PENDING: ['승인 대기', 'b-yellow'], APPROVED: ['승인', 'b-green'], REJECTED: ['반려', 'b-red'] };
+    return (<div className="row small" style={{ justifyContent: 'center', marginTop: 14 }}>
+      <button className="btn" disabled={page.page === 0} onClick={() => onPage(page.page - 1)}>이전</button>
+      <span className="muted">{page.page + 1} / {page.totalPages} · 전체 {page.totalElements}건</span>
+      <button className="btn" disabled={page.page + 1 >= page.totalPages} onClick={() => onPage(page.page + 1)}>다음</button>
+    </div>);
+}
+// A02 · 기업 가입 승인 — 신청 목록 조회 · 승인 · 반려 (사업자등록증 보기는 준비 중)
+const APPROVAL = { PENDING: ['승인 대기', 'b-yellow'], APPROVED: ['승인', 'b-green'], REJECTED: ['반려', 'b-red'] };
+export function Companies() {
+    const [status, setStatus] = useState('PENDING');
+    const [keyword, setKeyword] = useState('');
+    const [search, setSearch] = useState('');
+    const [pageNo, setPageNo] = useState(0);
+    const [page, error, , setPage] = useApi(() => getCompanies({ status, keyword: search, page: pageNo, size: 20 }), [status, search, pageNo]);
+    const [rejecting, setRejecting] = useState(null); // 반려 사유를 쓰는 중인 companyId
+    const [note, setNote] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [toast, show] = useToast();
+    const review = async (c, approvalStatus) => {
+        setBusy(true);
+        try {
+            const r = await reviewCompany(c.companyId, approvalStatus, approvalStatus === 'REJECTED' ? note : null);
+            // 응답으로 그 줄만 갱신
+            setPage({ ...page, content: page.content.map(x => x.companyId === r.companyId ? { ...x, ...r } : x) });
+            setRejecting(null);
+            setNote('');
+            show(approvalStatus === 'APPROVED' ? `${c.name} 승인 완료` : `${c.name} 반려 완료`);
+        } catch (err) {
+            show(err.message);
+        } finally {
+            setBusy(false);
+        }
+    };
     return (<>
       <PageHead title="기업 가입 승인" desc="사업자등록증을 확인하고 승인하면 공고를 게시할 수 있어요"/>
-      <div className="card"><table className="table"><thead><tr><th>기업</th><th>사업자등록번호</th><th>업종</th><th>신청자</th><th>신청일</th><th>상태</th><th></th></tr></thead>
-        <tbody>{list.map(c => (<tr key={c.companyId}><td><b>{c.name}</b></td><td>{c.businessRegNo}</td><td>{c.industry}</td><td>{c.applicant}</td><td>{c.createdAt}</td>
-            <td><span className={`badge ${label[c.approvalStatus][1]}`}>{label[c.approvalStatus][0]}</span></td>
-            <td className="row" style={{ justifyContent: 'flex-end' }}>
-              <button className="btn" onClick={() => show('사업자등록증을 열어요 (ADM-04)')}>등록증</button>
-              {c.approvalStatus === 'PENDING' && <><button className="btn danger" onClick={async () => { await setApproval(c.companyId, 'REJECTED'); reload(); }}>반려</button>
-                <button className="btn primary" onClick={async () => { await setApproval(c.companyId, 'APPROVED'); reload(); }}>승인</button></>}
-            </td></tr>))}</tbody></table></div>
+      <div className="row" style={{ marginBottom: 14 }}>
+        <div className="tabs" style={{ margin: 0 }}>
+          {[['PENDING', '승인 대기'], ['APPROVED', '승인'], ['REJECTED', '반려'], ['ALL', '전체']].map(([k, l]) => <button key={k} className={`tab ${status === k ? 'on' : ''}`} onClick={() => { setStatus(k); setPageNo(0); }}>{l}</button>)}
+        </div>
+        <span className="spacer"/>
+        <form className="row" onSubmit={e => { e.preventDefault(); setSearch(keyword.trim()); setPageNo(0); }}>
+          <input className="input" style={{ width: 240 }} placeholder="회사명 · 사업자등록번호" value={keyword} onChange={e => setKeyword(e.target.value)}/>
+          <button className="btn">검색</button>
+        </form>
+      </div>
+      {error ? <LoadError error={error}/> : !page ? null : (<div className="card">
+        {page.content.length === 0 ? <p className="muted">해당하는 신청이 없어요.</p> : (<table className="table"><thead><tr><th>기업</th><th>사업자등록번호</th><th>업종</th><th>신청자</th><th>신청일</th><th>상태</th><th></th></tr></thead>
+          <tbody>{page.content.map(c => (<tr key={c.companyId}>
+              <td><b>{c.name}</b></td><td>{c.businessRegNo}</td><td>{c.industry || '-'}</td>
+              <td>{c.applicant ? <>{c.applicant.name}<div className="small muted">{c.applicant.email}</div></> : '-'}</td>
+              <td>{fmt(c.createdAt)}</td>
+              <td><span className={`badge ${APPROVAL[c.approvalStatus][1]}`}>{APPROVAL[c.approvalStatus][0]}</span>
+                {c.reviewNote && <div className="small muted" style={{ marginTop: 4 }}>사유: {c.reviewNote}</div>}
+                {c.reviewedAt && <div className="small muted">{fmt(c.reviewedAt)}</div>}</td>
+              <td>
+                <div className="row" style={{ justifyContent: 'flex-end' }}>
+                  <button className="btn" disabled title="준비 중">등록증</button>
+                  {c.approvalStatus === 'PENDING' && rejecting !== c.companyId && <>
+                    <button className="btn danger" disabled={busy} onClick={() => { setRejecting(c.companyId); setNote(''); }}>반려</button>
+                    <button className="btn primary" disabled={busy} onClick={() => review(c, 'APPROVED')}>승인</button></>}
+                </div>
+                {rejecting === c.companyId && (<div className="row" style={{ marginTop: 8, justifyContent: 'flex-end' }}>
+                    <input className="input" style={{ width: 220 }} placeholder="반려 사유 (필수)" value={note} onChange={e => setNote(e.target.value)} maxLength={500}/>
+                    <button className="btn" onClick={() => setRejecting(null)}>취소</button>
+                    <button className="btn danger" disabled={busy} onClick={() => review(c, 'REJECTED')}>반려 확정</button>
+                  </div>)}
+              </td></tr>))}</tbody></table>)}
+        <Pager page={page} onPage={setPageNo}/>
+      </div>)}
       {toast}
     </>);
 }
-// A03 · 신고 처리 (ADM-06 · 07)
+// A03 · 신고 처리 — 신고 목록 조회 (처리하기는 준비 중)
+const REPORT_STATUS = { RECEIVED: ['접수', 'b-red'], IN_PROGRESS: ['처리 중', 'b-yellow'], DONE: ['처리 완료', 'b-green'] };
 export function Reports() {
-    const [list, reload] = useLoad(getReports);
-    if (!list)
-        return null;
-    const label = { RECEIVED: ['접수', 'b-red'], IN_PROGRESS: ['처리 중', 'b-yellow'], DONE: ['처리 완료', 'b-green'] };
+    const [status, setStatus] = useState('');
+    const [targetType, setTargetType] = useState('');
+    const [pageNo, setPageNo] = useState(0);
+    const [page, error] = useApi(() => getReports({ status, targetType, page: pageNo, size: 20 }), [status, targetType, pageNo]);
     return (<>
       <PageHead title="신고 처리" desc="공고와 분석 결과에 대한 신고를 확인하고 처리해요"/>
-      {list.map(r => (<div key={r.reportId} className="card">
-          <div className="row"><span className="badge b-gray">{r.targetType === 'POSTING' ? '공고' : '분석 결과'}</span><b>{r.target}</b><span className="spacer"/><span className={`badge ${label[r.status][1]}`}>{label[r.status][0]}</span></div>
-          <dl className="kv" style={{ marginTop: 12 }}><dt>사유</dt><dd>{r.reason}</dd><dt>신고자 메모</dt><dd>{r.memo}</dd><dt>신고자 · 일시</dt><dd>{r.reporter} · {r.createdAt}</dd></dl>
-          {r.status !== 'DONE' && <div className="row" style={{ marginTop: 12 }}><input className="input" placeholder="처리 내용"/><button className="btn">공고 비공개</button><button className="btn primary" onClick={async () => { await handleReport(r.reportId); reload(); }}>처리 완료</button></div>}
-        </div>))}
+      <div className="row" style={{ marginBottom: 14 }}>
+        <div className="tabs" style={{ margin: 0 }}>
+          {[['', '전체'], ['RECEIVED', '접수'], ['IN_PROGRESS', '처리 중'], ['DONE', '처리 완료']].map(([k, l]) => <button key={k} className={`tab ${status === k ? 'on' : ''}`} onClick={() => { setStatus(k); setPageNo(0); }}>{l}</button>)}
+        </div>
+        <span className="spacer"/>
+        <select className="input" style={{ width: 160 }} value={targetType} onChange={e => { setTargetType(e.target.value); setPageNo(0); }}>
+          <option value="">대상 전체</option><option value="POSTING">공고</option><option value="ANALYSIS">분석 결과</option>
+        </select>
+      </div>
+      {error ? <LoadError error={error}/> : !page ? null : page.content.length === 0 ? <div className="card"><p className="muted">해당하는 신고가 없어요.</p></div> : (<>
+        {page.content.map(r => (<div key={r.reportId} className="card">
+            <div className="row"><span className="badge b-gray">{r.targetType === 'POSTING' ? '공고' : '분석 결과'}</span><b>{r.targetTitle ?? '(삭제된 대상)'}</b><span className="spacer"/><span className={`badge ${REPORT_STATUS[r.status][1]}`}>{REPORT_STATUS[r.status][0]}</span></div>
+            <dl className="kv" style={{ marginTop: 12 }}><dt>사유</dt><dd>{r.reason}</dd><dt>신고자 메모</dt><dd>{r.memo || '-'}</dd><dt>신고자 · 일시</dt><dd>{r.reporter?.name} · {fmt(r.createdAt)}</dd>
+              {r.handleNote && <><dt>처리 내용</dt><dd>{r.handleNote} · {fmt(r.handledAt)}</dd></>}</dl>
+            {r.status !== 'DONE' && <div className="row" style={{ marginTop: 12 }}><input className="input" placeholder="처리 내용" disabled/><button className="btn" disabled>공고 비공개</button><button className="btn primary" disabled title="준비 중">처리 완료</button><span className="small muted">신고 처리 기능 준비 중</span></div>}
+          </div>))}
+        <Pager page={page} onPage={setPageNo}/>
+      </>)}
     </>);
 }
 // A05 · 지원 내역 · 제출본 (ADM-13)

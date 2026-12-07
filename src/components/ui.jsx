@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { KIND, VERDICT, kindClass, rateClass } from '../api/api';
-import { clearAccessToken, getLoginUser } from '../api/http';
+import { KIND, VERDICT, getMe, kindClass, rateClass } from '../api/api';
+import { clearAccessToken, getAccessToken, getLoginUser, setLoginUser } from '../api/http';
 /** 로그인한 회원 이름. 시연 역할 선택으로 들어와 로그인 정보가 없으면 시안 이름(fallback) */
 export const loginName = (fallback) => getLoginUser()?.name || fallback;
 /** 로그인한 기업 담당자의 회사 이름 (없으면 fallback) */
@@ -60,6 +60,34 @@ function CompanyWho() {
     const label = company ? `${company} · ${name}` : name;
     return <><span className="avatar">{label.charAt(0)}</span><b>{label}</b></>;
 }
+// 기업 승인 상태 안내 — 로그인한 기업 담당자의 회사가 승인 대기 · 반려면 상단에 띄운다.
+// 화면이 처음 뜰 때 내 정보를 다시 받아 승인 상태를 최신으로 맞춘다 (관리자가 그 사이 승인했을 수 있음)
+function ApprovalBanner() {
+    const [company, setCompany] = useState(() => getLoginUser()?.company ?? null);
+    useEffect(() => {
+        if (!getAccessToken()) {
+            return;
+        }
+        let alive = true;
+        getMe().then(me => {
+            if (!alive) {
+                return;
+            }
+            const user = getLoginUser();
+            if (user) {
+                setLoginUser({ ...user, name: me.name, company: me.company });
+            }
+            setCompany(me.company);
+        }).catch(() => {});
+        return () => { alive = false; };
+    }, []);
+    if (!company || company.approvalStatus === 'APPROVED') {
+        return null;
+    }
+    return company.approvalStatus === 'REJECTED'
+        ? (<div className="info" style={{ marginBottom: 18 }}><span className="i">!</span><div><b>기업 가입이 반려됐어요</b>사유: {company.reviewNote || '(사유 없음)'} — 내용을 고쳐 다시 신청해 주세요.</div></div>)
+        : (<div className="info" style={{ marginBottom: 18 }}><span className="i">⏳</span><div><b>관리자 승인을 기다리고 있어요</b>승인 후 공고 등록 · 지원자 확인 같은 기업 기능을 이용할 수 있어요.</div></div>);
+}
 export function CompanyLayout() {
     return (<div className="shell">
       <header className="header"><div className="container">
@@ -67,7 +95,7 @@ export function CompanyLayout() {
         <nav className="nav">{COMPANY_NAV.map(([to, l]) => <NavLink key={to} to={to} end={to === '/c'}>{l}</NavLink>)}</nav>
         <div className="right"><CompanyWho /><RoleSwitch /></div>
       </div></header>
-      <main className="main"><div className="container"><Outlet /></div></main>
+      <main className="main"><div className="container"><ApprovalBanner /><Outlet /></div></main>
       <Footer />
     </div>);
 }

@@ -1,6 +1,9 @@
+import { useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { AdminLayout, CompanyLayout, PersonalLayout, getRole } from './components/ui';
-import { Login, RoleSelect, Signup } from './pages/Auth';
+import { restoreSession } from './api/api';
+import { getAccessToken } from './api/http';
+import { AdminLayout, CompanyLayout, HOME_BY_ROLE, PersonalLayout, getRole } from './components/ui';
+import { Login, Signup } from './pages/Auth';
 import Home from './pages/personal/Home';
 import Documents from './pages/personal/Documents';
 import { SpaceEdit, SpaceImporting, SpaceMap } from './pages/personal/Space';
@@ -10,14 +13,28 @@ import CoverLetter from './pages/personal/CoverLetter';
 import { Applications, Apply } from './pages/personal/Apply';
 import { Applicants, CompanyHome, CompanySignup, PostingNew, Submission } from './pages/company/Company';
 import { AdminApplications, Companies, Dashboard, Queue, Reports } from './pages/admin/Admin';
-/** 시연용 권한 확인: 역할이 다르면 역할 선택 화면으로 */
+/** 권한 확인: 로그인하지 않았으면 로그인 화면으로, 역할이 다르면 내 역할의 첫 화면으로 */
 function Guard({ role, children }) {
-    return getRole() === role ? <>{children}</> : <Navigate to="/" replace/>;
+    if (!getAccessToken()) {
+        return <Navigate to="/login" replace/>;
+    }
+    return getRole() === role ? <>{children}</> : <Navigate to={HOME_BY_ROLE[getRole()] || '/login'} replace/>;
+}
+/** 첫 화면: 로그인했으면 역할별 첫 화면, 아니면 로그인 화면 */
+function Start() {
+    return <Navigate to={(getAccessToken() && HOME_BY_ROLE[getRole()]) || '/login'} replace/>;
 }
 export default function App() {
+    // 새로고침 · 새 탭이면 Refresh Token 쿠키로 로그인을 먼저 복원한 뒤 화면을 그린다 (가드가 역할을 보기 전에)
+    const [ready, setReady] = useState(false);
+    useEffect(() => {
+        restoreSession().finally(() => setReady(true));
+    }, []);
+    if (!ready)
+        return null;
     return (<BrowserRouter>
       <Routes>
-        <Route path="/" element={<RoleSelect />}/>                {/* 00 */}
+        <Route path="/" element={<Start />}/>
         <Route path="/login" element={<Login />}/>                {/* P01 */}
         <Route path="/signup" element={<Signup />}/>
         <Route path="/c/signup" element={<CompanySignup />}/>     {/* C01 */}

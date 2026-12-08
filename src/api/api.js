@@ -1,5 +1,7 @@
 import * as db from './data';
-import { request, setAccessToken, setLoginUser } from './http';
+import {
+    ROLE_KEY, clearAccessToken, getAccessToken, hasSession, refreshAccessToken, request, setAccessToken, setLoginUser,
+} from './http';
 
 // 회원 API
 export const signUp = (form) =>
@@ -29,6 +31,40 @@ export const login = async ({ email, password }) => {
 };
 
 export const getMe = () => request('/api/v1/users/me');
+
+/** 로그아웃 — 서버의 Refresh Token을 폐기하고(쿠키 만료) 프론트에 저장한 토큰 · 회원 정보 · 역할을 지운다 */
+export const logout = async () => {
+    try {
+        await request('/api/v1/auth/logout', { method: 'POST' });
+    } catch {
+        // 서버에서 실패해도(이미 만료 등) 프론트 정보는 지운다
+    } finally {
+        clearAccessToken();
+        localStorage.removeItem(ROLE_KEY);
+    }
+};
+
+/**
+ * 로그인 복원 — 새로고침 · 새 탭에서 Access Token이 없으면 Refresh Token 쿠키로 재발급받고 내 정보를 다시 받는다.
+ * 로그인한 적이 없으면 아무것도 하지 않는다. 복원하면 true
+ */
+export const restoreSession = async () => {
+    if (getAccessToken() || !hasSession()) {
+        return Boolean(getAccessToken());
+    }
+    try {
+        await refreshAccessToken();
+        const me = await getMe();
+        setLoginUser({ userId: me.userId, name: me.name, role: me.role, companyId: me.company?.companyId ?? null, company: me.company });
+        localStorage.setItem(ROLE_KEY, me.role);
+        return true;
+    } catch {
+        // Refresh Token 없음 · 만료 · 서버 재시작 → 로그인 정보 정리 (로그인 화면으로는 보내지 않는다)
+        clearAccessToken();
+        localStorage.removeItem(ROLE_KEY);
+        return false;
+    }
+};
 
 // 내 자료 API
 export const getDocuments = () => request('/api/v1/documents');
@@ -157,25 +193,64 @@ export const setApplicationStatus = (id, status) => {
     return wait(application);
 };
 
-export const getCompanies = () => wait(db.companies);
-
-export const setApproval = (id, status) => {
-    const company = db.companies.find(item => item.companyId === id);
-    if (company) {
-        company.approvalStatus = status;
-    }
-    return wait(company);
+// 쿼리 문자열 만들기 — 빈 값은 뺀다
+const query = (params = {}) => {
+    const q = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && v !== '') {
+            q.append(k, v);
+        }
+    });
+    const s = q.toString();
+    return s ? `?${s}` : '';
 };
 
-export const getReports = () => wait(db.reports);
+/**
+ * 관리자: 기업 가입 신청 목록 (관리자 토큰 필요)
+ * { status: PENDING(기본)|APPROVED|REJECTED|ALL, keyword, page, size }
+ * → { content: [{ companyId, name, businessRegNo, industry, applicant, approvalStatus, createdAt, reviewNote, reviewedAt }], page, size, totalElements, totalPages }
+ */
+export const getCompanies = (params) => request(`/api/v1/admin/companies${query(params)}`);
 
-export const handleReport = (id) => {
-    const report = db.reports.find(item => item.reportId === id);
-    if (report) {
-        report.status = 'DONE';
-    }
-    return wait(report);
-};
+/** 관리자: 기업 승인 · 반려 — 반려는 사유 필수 → { companyId, approvalStatus, reviewNote, reviewedAt } */
+export const reviewCompany = (companyId, approvalStatus, reviewNote) =>
+    request(`/api/v1/admin/companies/${companyId}/approval`, {
+        method: 'PATCH',
+        body: { approvalStatus, reviewNote: reviewNote || null },
+    });
+
+/**
+ * 관리자: 사업자등록증 원본 (관리자 토큰 필요) → Blob (PDF · JPG · PNG)
+ * 실패하면 ApiError (404: 회사 없음 · 파일 없음)
+ */
+export const getCompanyRegCert = (companyId) =>
+    request(`/api/v1/admin/companies/${companyId}/reg-cert`, { responseType: 'blob' });
+
+/**
+ * 관리자: 신고 목록 (관리자 토큰 필요)
+ * { status: RECEIVED|IN_PROGRESS|DONE, targetType: POSTING|ANALYSIS, page, size } — 없으면 전체, 최신순
+ */
+export const getReports = (params) => request(`/api/v1/admin/reports${query(params)}`);
+
+/**
+ * 관리자: 신고 처리 — { status: IN_PROGRESS|DONE, handleNote(DONE이면 필수), hideTarget(공고 신고만) }
+ * → { reportId, status, handleNote, handledAt, targetHidden }
+ */
+export const handleReport = (reportId, { status, handleNote, hideTarget }) =>
+    request(`/api/v1/admin/reports/${reportId}`, {
+        method: 'PATCH',
+        body: { status, handleNote: handleNote || null, hideTarget: Boolean(hideTarget) },
+    });
+
+/**
+ * 신고 접수 (로그인한 회원) — { targetType: POSTING|ANALYSIS, targetId, reason(100자), memo(1000자, 선택) }
+ * → { reportId, status, createdAt }. 오류: 404 대상 없음 · 403 남의 분석 결과 · 409 처리 전 신고가 이미 있음
+ */
+export const createReport = ({ targetType, targetId, reason, memo }) =>
+    request('/api/v1/reports', {
+        method: 'POST',
+        body: { targetType, targetId, reason, memo: memo || null },
+    });
 
 export const getQueue = () => wait(db.queue);
 

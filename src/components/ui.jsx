@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { KIND, VERDICT, kindClass, rateClass } from '../api/api';
-import { clearAccessToken, getLoginUser } from '../api/http';
-/** 로그인한 회원 이름. 시연 역할 선택으로 들어와 로그인 정보가 없으면 시안 이름(fallback) */
+import { KIND, VERDICT, getMe, kindClass, logout, rateClass } from '../api/api';
+import { ROLE_KEY, getAccessToken, getLoginUser, setLoginUser } from '../api/http';
+/** 로그인한 회원 이름 (회원 정보가 없으면 fallback) */
 export const loginName = (fallback) => getLoginUser()?.name || fallback;
 /** 로그인한 기업 담당자의 회사 이름 (없으면 fallback) */
 export const loginCompanyName = (fallback) => {
@@ -11,16 +11,10 @@ export const loginCompanyName = (fallback) => {
 };
 import logoNavy from '../assets/logo.svg';
 import logoWhite from '../assets/logo-white.svg';
-export const getRole = () => localStorage.getItem('proof.role');
-// 역할을 지우면(역할 전환 · 로그아웃) 저장된 로그인 토큰도 같이 지운다
-export const setRole = (r) => {
-    if (r) {
-        localStorage.setItem('proof.role', r);
-    } else {
-        localStorage.removeItem('proof.role');
-        clearAccessToken();
-    }
-};
+export const getRole = () => localStorage.getItem(ROLE_KEY);
+export const setRole = (r) => localStorage.setItem(ROLE_KEY, r);
+/** 역할별 첫 화면 */
+export const HOME_BY_ROLE = { PERSONAL: '/p', COMPANY: '/c', ADMIN: '/a' };
 // 피그마 'PROOF 로고' 이미지. 어두운 배경에서는 white
 export function Logo({ tag, white }) {
     return <span className="logo"><img src={white ? logoWhite : logoNavy} alt="PROOF"/>{tag && <span className="tag">{tag}</span>}</span>;
@@ -32,9 +26,17 @@ function Footer() {
       <div>정규 프로젝트 2 · 짱짱2조 · 시연용 데이터</div>
     </div></footer>);
 }
-function RoleSwitch() {
+// 로그아웃: 서버 로그아웃 → 로그인 화면
+function useSignOut() {
     const nav = useNavigate();
-    return <button className="btn" style={{ padding: '6px 12px', fontSize: 12 }} onClick={() => { setRole(null); nav('/'); }}>역할 전환</button>;
+    return async () => {
+        await logout();
+        nav('/login');
+    };
+}
+function SignOutButton() {
+    const signOut = useSignOut();
+    return <button className="btn" style={{ padding: '6px 12px', fontSize: 12 }} onClick={signOut}>로그아웃</button>;
 }
 const PERSONAL_NAV = [['/p/recommend', '공고 추천'], ['/p/space', '경험 공간'], ['/p/cover-letter', '자소서 첨삭'], ['/p/documents', '내 자료'], ['/p/applications', '지원 내역']];
 const COMPANY_NAV = [['/c', '채용 홈'], ['/c/postings/new', '공고 등록'], ['/c/applicants', '지원자']];
@@ -46,7 +48,7 @@ export function PersonalLayout() {
         <div className="right">
           <input className="search" placeholder="⌕ 기업, 직무, 기술 검색"/>
           <span className="avatar">{loginName('김서윤').charAt(0)}</span><b>{loginName('김서윤')}</b>
-          <RoleSwitch />
+          <SignOutButton />
         </div>
       </div></header>
       <main className="main"><div className="container"><Outlet /></div></main>
@@ -60,14 +62,42 @@ function CompanyWho() {
     const label = company ? `${company} · ${name}` : name;
     return <><span className="avatar">{label.charAt(0)}</span><b>{label}</b></>;
 }
+// 기업 승인 상태 안내 — 로그인한 기업 담당자의 회사가 승인 대기 · 반려면 상단에 띄운다.
+// 화면이 처음 뜰 때 내 정보를 다시 받아 승인 상태를 최신으로 맞춘다 (관리자가 그 사이 승인했을 수 있음)
+function ApprovalBanner() {
+    const [company, setCompany] = useState(() => getLoginUser()?.company ?? null);
+    useEffect(() => {
+        if (!getAccessToken()) {
+            return;
+        }
+        let alive = true;
+        getMe().then(me => {
+            if (!alive) {
+                return;
+            }
+            const user = getLoginUser();
+            if (user) {
+                setLoginUser({ ...user, name: me.name, company: me.company });
+            }
+            setCompany(me.company);
+        }).catch(() => {});
+        return () => { alive = false; };
+    }, []);
+    if (!company || company.approvalStatus === 'APPROVED') {
+        return null;
+    }
+    return company.approvalStatus === 'REJECTED'
+        ? (<div className="info" style={{ marginBottom: 18 }}><span className="i">!</span><div><b>기업 가입이 반려됐어요</b>사유: {company.reviewNote || '(사유 없음)'} — 내용을 고쳐 다시 신청해 주세요.</div></div>)
+        : (<div className="info" style={{ marginBottom: 18 }}><span className="i">⏳</span><div><b>관리자 승인을 기다리고 있어요</b>승인 후 공고 등록 · 지원자 확인 같은 기업 기능을 이용할 수 있어요.</div></div>);
+}
 export function CompanyLayout() {
     return (<div className="shell">
       <header className="header"><div className="container">
         <NavLink to="/c"><Logo tag="기업"/></NavLink>
         <nav className="nav">{COMPANY_NAV.map(([to, l]) => <NavLink key={to} to={to} end={to === '/c'}>{l}</NavLink>)}</nav>
-        <div className="right"><CompanyWho /><RoleSwitch /></div>
+        <div className="right"><CompanyWho /><SignOutButton /></div>
       </div></header>
-      <main className="main"><div className="container"><Outlet /></div></main>
+      <main className="main"><div className="container"><ApprovalBanner /><Outlet /></div></main>
       <Footer />
     </div>);
 }
@@ -77,13 +107,13 @@ const ADMIN_NAV = [
     ['시스템', [['/a/queue', '분석 큐 · 재시도']]],
 ];
 export function AdminLayout() {
-    const nav = useNavigate();
+    const signOut = useSignOut();
     return (<div className="admin">
       <aside className="sidebar">
         <div className="row"><Logo white/><div><b style={{ color: '#fff' }}>Admin</b><div className="sub">운영 콘솔</div></div></div>
         {ADMIN_NAV.map(([sec, items]) => (<div key={sec}><div className="sec">{sec}</div>
             {items.map(([to, l]) => <NavLink key={to} to={to} end={to === '/a'}>▢ {l}</NavLink>)}</div>))}
-        <div className="bottom"><a href="#" onClick={e => { e.preventDefault(); setRole(null); nav('/'); }}>⇄ 역할 전환</a></div>
+        <div className="bottom"><a href="#" onClick={e => { e.preventDefault(); signOut(); }}>⇄ 로그아웃</a></div>
       </aside>
       <div className="admin-main">
         <div className="admin-top">관리자 / <b>운영 콘솔</b><div className="right"><input className="search" placeholder="지원자 · 기업 검색"/>운영팀 · {loginName('박관리')}</div></div>

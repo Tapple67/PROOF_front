@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { getAnalysis, getApplications, setApplicationStatus, signUpCompany } from '../../api/api';
 import { requirements } from '../../api/data';
 import { EvidenceList } from '../../components/Evidence';
-import { CardHead, Logo, PageHead, Rate, setRole, useLoad, useToast } from '../../components/ui';
+import { CardHead, Logo, PageHead, Rate, useLoad, useToast } from '../../components/ui';
 const STATUS = { SUBMITTED: ['새 지원', 'b-gray'], REVIEWING: ['서류 검토', 'b-blue'], INTERVIEW: ['면접 제안', 'b-green'] };
 // C01 · 기업 회원가입 · 인증 요청 — 사업자등록증을 올려 승인 대기로 가입한다
 const MAX_FILE = 10 * 1024 * 1024;
@@ -57,7 +57,7 @@ export function CompanySignup() {
           <button className="btn primary block" disabled={sending}>{sending ? '보내는 중…' : '인증 요청'}</button>
         </form>)}
       <div className="row small" style={{ marginTop: 14, justifyContent: 'center' }}>
-        <a className="muted" onClick={() => { setRole('COMPANY'); nav('/c'); }} style={{ cursor: 'pointer' }}>승인된 계정으로 둘러보기</a><span className="muted">·</span><Link className="muted" to="/">시연 역할 선택</Link></div>
+        <Link className="muted" to="/login">로그인</Link><span className="muted">·</span><Link className="muted" to="/signup">개인 회원가입</Link></div>
     </div></div>);
 }
 // C02 · 기업 홈 (CO-01 · 02)

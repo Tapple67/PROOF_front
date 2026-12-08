@@ -220,18 +220,37 @@ export const reviewCompany = (companyId, approvalStatus, reviewNote) =>
     });
 
 /**
+ * 관리자: 사업자등록증 원본 (관리자 토큰 필요) → Blob (PDF · JPG · PNG)
+ * 실패하면 ApiError (404: 회사 없음 · 파일 없음)
+ */
+export const getCompanyRegCert = (companyId) =>
+    request(`/api/v1/admin/companies/${companyId}/reg-cert`, { responseType: 'blob' });
+
+/**
  * 관리자: 신고 목록 (관리자 토큰 필요)
  * { status: RECEIVED|IN_PROGRESS|DONE, targetType: POSTING|ANALYSIS, page, size } — 없으면 전체, 최신순
  */
 export const getReports = (params) => request(`/api/v1/admin/reports${query(params)}`);
 
-export const handleReport = (id) => {
-    const report = db.reports.find(item => item.reportId === id);
-    if (report) {
-        report.status = 'DONE';
-    }
-    return wait(report);
-};
+/**
+ * 관리자: 신고 처리 — { status: IN_PROGRESS|DONE, handleNote(DONE이면 필수), hideTarget(공고 신고만) }
+ * → { reportId, status, handleNote, handledAt, targetHidden }
+ */
+export const handleReport = (reportId, { status, handleNote, hideTarget }) =>
+    request(`/api/v1/admin/reports/${reportId}`, {
+        method: 'PATCH',
+        body: { status, handleNote: handleNote || null, hideTarget: Boolean(hideTarget) },
+    });
+
+/**
+ * 신고 접수 (로그인한 회원) — { targetType: POSTING|ANALYSIS, targetId, reason(100자), memo(1000자, 선택) }
+ * → { reportId, status, createdAt }. 오류: 404 대상 없음 · 403 남의 분석 결과 · 409 처리 전 신고가 이미 있음
+ */
+export const createReport = ({ targetType, targetId, reason, memo }) =>
+    request('/api/v1/reports', {
+        method: 'POST',
+        body: { targetType, targetId, reason, memo: memo || null },
+    });
 
 export const getQueue = () => wait(db.queue);
 

@@ -1,6 +1,7 @@
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { getAnalysis, getPosting, getRequirements, latestAnalysis, reqOf } from '../../api/api';
 import { EvidenceList, VerdictSummary } from '../../components/Evidence';
+import { ReportButton } from '../../components/Report';
 import { CardHead, KindBadge, OrgIcon, PageHead, Rate, VerdictBadge, useLoad, useToast } from '../../components/ui';
 const GROUPS = [['REQUIRED', '필수 요건'], ['PREFERRED', '우대 요건'], ['DUTY', '담당 업무'], ['TALENT', '인재상 키워드']];
 // P10 · 공고 세부 · 요건 분석 (POST-02, ANL-01~04)
@@ -23,6 +24,7 @@ export function PostingDetail() {
         {a && <Link to={`/p/analyses/${a.analysisId}`} className="info" style={{ display: 'block', textAlign: 'center', padding: '8px 18px' }}><Rate value={a.matchRate} size="mid"/><div className="small">요건별 근거 보기</div></Link>}
         <button className="btn" onClick={() => nav('/p/cover-letter')}>자기소개서 첨삭 받기</button>
         <button className="btn primary" onClick={() => nav(`/p/apply/${id}`)}>지원하기</button>
+        <ReportButton targetType="POSTING" targetId={id} label="공고 신고"/>
       </div>
       <div className="split">
         <div className="col">
@@ -77,6 +79,7 @@ export function EvidencePage() {
       <PageHead title={`${p} · 요건별 근거`} desc={`요건마다 내 자료의 어느 부분이 근거인지 보여줘요 · ${a.versions.join(' · ')} 기준`}>
         <button className="btn" onClick={() => show('체크리스트 PDF를 내려받아요 (ANL-07)')}>체크리스트 PDF 다운로드</button>
         <Link to="/p/cover-letter" className="btn primary">보완 제안 보기</Link>
+        <ReportButton targetType="ANALYSIS" targetId={id} label="분석 결과 신고"/>
       </PageHead>
       <div className="split left">
         <div className="card"><CardHead title="매칭률" sub="근거가 연결된 요건 ÷ 평가 요건 수"/>

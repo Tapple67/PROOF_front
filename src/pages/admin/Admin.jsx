@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { getApplications, getCompanies, getQueue, getReports, postingOf, retryAnalysis, reviewCompany } from '../../api/api';
+import { getApplications, getCompanies, getCompanyRegCert, getQueue, getReports, handleReport, postingOf, retryAnalysis, reviewCompany } from '../../api/api';
 import { CardHead, PageHead, useLoad, useToast } from '../../components/ui';
 const Num = ({ label, value, color, sub }) => (<div className="card"><div className="small muted">{label}</div><div className="rate mid" style={{ color }}>{value}</div>{sub && <div className="small muted">{sub}</div>}</div>);
 // A01 · 대시보드 · 운영 통계 (ADM-01)
@@ -55,7 +55,7 @@ function Pager({ page, onPage }) {
       <button className="btn" disabled={page.page + 1 >= page.totalPages} onClick={() => onPage(page.page + 1)}>다음</button>
     </div>);
 }
-// A02 · 기업 가입 승인 — 신청 목록 조회 · 승인 · 반려 (사업자등록증 보기는 준비 중)
+// A02 · 기업 가입 승인 — 신청 목록 조회 · 사업자등록증 보기 · 승인 · 반려
 const APPROVAL = { PENDING: ['승인 대기', 'b-yellow'], APPROVED: ['승인', 'b-green'], REJECTED: ['반려', 'b-red'] };
 export function Companies() {
     const [status, setStatus] = useState('PENDING');
@@ -67,6 +67,31 @@ export function Companies() {
     const [note, setNote] = useState('');
     const [busy, setBusy] = useState(false);
     const [toast, show] = useToast();
+    const [cert, setCert] = useState({ loading: null, error: null }); // 등록증을 여는 중인 companyId · 실패한 줄의 오류
+    // 사업자등록증 보기 — 토큰을 붙여 파일을 받아 새 창에 띄운다 (<a href>로 열면 토큰이 안 붙는다).
+    // 팝업 차단을 피하려고 클릭하자마자 빈 창을 먼저 열고, 파일을 받으면 그 창의 주소를 바꾼다
+    const openRegCert = async (c) => {
+        const win = window.open('', '_blank');
+        if (win) {
+            win.opener = null;
+            win.document.title = '사업자등록증';
+            win.document.body.textContent = '사업자등록증을 불러오는 중…';
+        }
+        setCert({ loading: c.companyId, error: null });
+        try {
+            const url = URL.createObjectURL(await getCompanyRegCert(c.companyId));
+            if (win) {
+                win.location.href = url;
+            } else {
+                window.open(url, '_blank');
+            }
+            setTimeout(() => URL.revokeObjectURL(url), 60_000); // 새 창이 다 읽은 뒤 해제
+            setCert({ loading: null, error: null });
+        } catch (err) {
+            win?.close();
+            setCert({ loading: null, error: { companyId: c.companyId, message: err.message } });
+        }
+    };
     const review = async (c, approvalStatus) => {
         setBusy(true);
         try {
@@ -105,11 +130,12 @@ export function Companies() {
                 {c.reviewedAt && <div className="small muted">{fmt(c.reviewedAt)}</div>}</td>
               <td>
                 <div className="row" style={{ justifyContent: 'flex-end' }}>
-                  <button className="btn" disabled title="준비 중">등록증</button>
+                  <button className="btn" disabled={cert.loading === c.companyId} onClick={() => openRegCert(c)}>{cert.loading === c.companyId ? '여는 중…' : '등록증'}</button>
                   {c.approvalStatus === 'PENDING' && rejecting !== c.companyId && <>
                     <button className="btn danger" disabled={busy} onClick={() => { setRejecting(c.companyId); setNote(''); }}>반려</button>
                     <button className="btn primary" disabled={busy} onClick={() => review(c, 'APPROVED')}>승인</button></>}
                 </div>
+                {cert.error?.companyId === c.companyId && <p className="small" style={{ color: 'var(--red)', marginTop: 6, textAlign: 'right' }}>등록증: {cert.error.message}</p>}
                 {rejecting === c.companyId && (<div className="row" style={{ marginTop: 8, justifyContent: 'flex-end' }}>
                     <input className="input" style={{ width: 220 }} placeholder="반려 사유 (필수)" value={note} onChange={e => setNote(e.target.value)} maxLength={500}/>
                     <button className="btn" onClick={() => setRejecting(null)}>취소</button>
@@ -121,13 +147,41 @@ export function Companies() {
       {toast}
     </>);
 }
-// A03 · 신고 처리 — 신고 목록 조회 (처리하기는 준비 중)
+// A03 · 신고 처리 — 신고 목록 조회 · 처리 중으로 바꾸기 · 처리 완료(공고 신고는 공고 비공개 선택)
 const REPORT_STATUS = { RECEIVED: ['접수', 'b-red'], IN_PROGRESS: ['처리 중', 'b-yellow'], DONE: ['처리 완료', 'b-green'] };
+// 신고 한 건 처리 폼 — 처리 내용(완료 시 필수) · 공고 비공개(공고 신고만)
+function ReportHandle({ report, onDone }) {
+    const [note, setNote] = useState('');
+    const [hide, setHide] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const [err, setErr] = useState(null);
+    const send = async (status) => {
+        setBusy(true);
+        setErr(null);
+        try {
+            onDone(await handleReport(report.reportId, { status, handleNote: note.trim(), hideTarget: report.targetType === 'POSTING' && hide }));
+        } catch (e) {
+            setErr(e.message);
+        } finally {
+            setBusy(false);
+        }
+    };
+    return (<div style={{ marginTop: 12 }}>
+      <div className="row">
+        <input className="input" placeholder="처리 내용 (처리 완료 시 필수)" value={note} onChange={e => setNote(e.target.value)} maxLength={500}/>
+        {report.targetType === 'POSTING' && <label className="row small" style={{ gap: 4, whiteSpace: 'nowrap' }}><input type="checkbox" checked={hide} onChange={e => setHide(e.target.checked)}/>공고 비공개</label>}
+        {report.status === 'RECEIVED' && <button className="btn" disabled={busy} onClick={() => send('IN_PROGRESS')}>처리 중으로</button>}
+        <button className="btn primary" disabled={busy || !note.trim()} onClick={() => send('DONE')}>처리 완료</button>
+      </div>
+      {err && <p className="small" style={{ color: 'var(--red)', marginTop: 6 }}>{err}</p>}
+    </div>);
+}
 export function Reports() {
     const [status, setStatus] = useState('');
     const [targetType, setTargetType] = useState('');
     const [pageNo, setPageNo] = useState(0);
-    const [page, error] = useApi(() => getReports({ status, targetType, page: pageNo, size: 20 }), [status, targetType, pageNo]);
+    const [page, error, , setPage] = useApi(() => getReports({ status, targetType, page: pageNo, size: 20 }), [status, targetType, pageNo]);
+    const [toast, show] = useToast();
     return (<>
       <PageHead title="신고 처리" desc="공고와 분석 결과에 대한 신고를 확인하고 처리해요"/>
       <div className="row" style={{ marginBottom: 14 }}>
@@ -144,10 +198,15 @@ export function Reports() {
             <div className="row"><span className="badge b-gray">{r.targetType === 'POSTING' ? '공고' : '분석 결과'}</span><b>{r.targetTitle ?? '(삭제된 대상)'}</b><span className="spacer"/><span className={`badge ${REPORT_STATUS[r.status][1]}`}>{REPORT_STATUS[r.status][0]}</span></div>
             <dl className="kv" style={{ marginTop: 12 }}><dt>사유</dt><dd>{r.reason}</dd><dt>신고자 메모</dt><dd>{r.memo || '-'}</dd><dt>신고자 · 일시</dt><dd>{r.reporter?.name} · {fmt(r.createdAt)}</dd>
               {r.handleNote && <><dt>처리 내용</dt><dd>{r.handleNote} · {fmt(r.handledAt)}</dd></>}</dl>
-            {r.status !== 'DONE' && <div className="row" style={{ marginTop: 12 }}><input className="input" placeholder="처리 내용" disabled/><button className="btn" disabled>공고 비공개</button><button className="btn primary" disabled title="준비 중">처리 완료</button><span className="small muted">신고 처리 기능 준비 중</span></div>}
+            {r.status !== 'DONE' && <ReportHandle report={r} onDone={(res) => {
+                // 응답으로 그 줄만 갱신
+                setPage({ ...page, content: page.content.map(x => x.reportId === res.reportId ? { ...x, ...res } : x) });
+                show(res.status === 'DONE' ? (res.targetHidden ? '처리 완료 · 공고를 비공개로 바꿨어요' : '처리 완료') : '처리 중으로 바꿨어요');
+            }}/>}
           </div>))}
         <Pager page={page} onPage={setPageNo}/>
       </>)}
+      {toast}
     </>);
 }
 // A05 · 지원 내역 · 제출본 (ADM-13)

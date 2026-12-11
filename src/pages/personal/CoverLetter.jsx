@@ -1,9 +1,16 @@
 import { useEffect, useState } from 'react';
 import { request } from '../../api/http';
+import { getPostings } from '../../api/postingApi';
 import { CardHead, PageHead } from '../../components/ui';
 
 const endpoint = '/api/v1/cover-letters';
 const emptyAnswer = { questionNo: 1, question: '', answer: '', charLimit: null };
+
+const feedbackLabels = {
+    missing: '누락',
+    supplement: '보완',
+    talent: '인재상',
+};
 
 function versionLabel(version) {
     return version.versionNo === 1 ? '최초 작성본' : `${version.versionNo - 1}차 수정본`;
@@ -19,30 +26,30 @@ export default function CoverLetter() {
     const [answers, setAnswers] = useState([]);
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(true);
+    const [feedbackByQuestion, setFeedbackByQuestion] = useState({});
+    const [feedbackQuestion, setFeedbackQuestion] = useState(null);
 
     useEffect(() => {
         let active = true;
 
-        async function load() {
-            try {
-                const [saved, openPostings] = await Promise.all([
-                    request(endpoint),
-                    request('/api/v1/postings1'),
-                ]);
-
+        // 저장한 자소서와 작성·복사에 쓸 공개 공고를 조회한다.
+        Promise.all([request(endpoint), getPostings()])
+            .then(([saved, openPostings]) => {
                 if (active) {
                     setLetters(saved);
                     setPostings(openPostings);
                 }
-            } catch (failure) {
+            })
+            .catch(failure => {
                 if (active) setError(failure.message);
-            } finally {
+            })
+            .finally(() => {
                 if (active) setBusy(false);
-            }
-        }
+            });
 
-        load();
-        return () => { active = false; };
+        return () => {
+            active = false;
+        };
     }, []);
 
     async function run(action) {
@@ -72,14 +79,20 @@ export default function CoverLetter() {
         ));
     }
 
+    // 작성본을 바꿀 때 이전 버전의 피드백을 화면에서 지운다.
+    function showDetail(saved) {
+        setDetail(saved);
+        setFeedbackByQuestion({});
+        setMode('');
+    }
+
     function openLetter(documentId, versionId) {
         return run(async () => {
             const path = versionId
                 ? `${endpoint}/${documentId}?versionId=${versionId}`
                 : `${endpoint}/${documentId}`;
 
-            setDetail(await request(path));
-            setMode('');
+            showDetail(await request(path));
         });
     }
 
@@ -91,7 +104,6 @@ export default function CoverLetter() {
             let body;
 
             if (mode === 'copy') {
-                // 현재 화면에서 선택한 버전의 문항과 답변을 복사한다.
                 path += `/${detail.document.documentId}/versions/${detail.selectedVersion.versionId}/copy`;
                 body = { postingId: Number(postingId), title: title.trim() };
             } else if (mode === 'revise') {
@@ -102,31 +114,57 @@ export default function CoverLetter() {
             }
 
             const saved = await request(path, { method: 'POST', body });
-            setDetail(saved);
             setLetters(current => [
                 saved.document,
                 ...current.filter(item => item.documentId !== saved.document.documentId),
             ]);
-            setMode('');
+            showDetail(saved);
         });
     }
 
+    // 선택한 작성본의 저장된 문항을 기준으로 피드백을 받는다.
+    async function reviewAnswer(questionNo) {
+        if (busy || mode || feedbackQuestion !== null) return;
+
+        const path = `${endpoint}/${detail.document.documentId}`
+            + `/versions/${detail.selectedVersion.versionId}/questions/${questionNo}/feedback`;
+
+        setFeedbackQuestion(questionNo);
+        setFeedbackByQuestion(current => ({
+            ...current,
+            [questionNo]: null,
+        }));
+
+        try {
+            const feedback = await request(path, { method: 'POST' });
+            setFeedbackByQuestion(current => ({
+                ...current,
+                [questionNo]: { items: feedback.items },
+            }));
+        } catch (failure) {
+            setFeedbackByQuestion(current => ({
+                ...current,
+                [questionNo]: { error: failure.message || '보완점을 불러오지 못했어요.' },
+            }));
+        } finally {
+            setFeedbackQuestion(null);
+        }
+    }
+
+    const feedbackBusy = feedbackQuestion !== null;
+    const locked = busy || feedbackBusy || Boolean(mode);
     const availablePostings = postings.filter(posting =>
-        mode !== 'copy' || posting.postingId !== detail?.document.postingId,
+        mode !== 'copy' || posting.id !== detail?.document.postingId,
     );
 
     return (
         <>
             <PageHead
                 title="자기소개서"
-                desc="공고별 자소서를 작성하고 이전 수정본을 다른 공고의 초안으로 활용해요."
+                desc="공고별 자소서를 작성하고 저장한 문항의 보완점을 확인해요."
             >
-                <button
-                    className="btn primary"
-                    type="button"
-                    disabled={busy || !!mode}
-                    onClick={() => openEditor('create')}
-                >
+                <button className="btn primary" type="button" disabled={locked}
+                    onClick={() => openEditor('create')}>
                     자소서 작성
                 </button>
             </PageHead>
@@ -144,12 +182,8 @@ export default function CoverLetter() {
                             <div className="small muted">{letter.postingTitle}</div>
                         </div>
                         <span className="spacer" />
-                        <button
-                            type="button"
-                            className="btn"
-                            disabled={busy || !!mode}
-                            onClick={() => openLetter(letter.documentId)}
-                        >
+                        <button className="btn" type="button" disabled={locked}
+                            onClick={() => openLetter(letter.documentId)}>
                             열기
                         </button>
                     </div>
@@ -165,7 +199,7 @@ export default function CoverLetter() {
                         <select
                             id="letter-version"
                             value={detail.selectedVersion.versionId}
-                            disabled={busy || !!mode}
+                            disabled={locked}
                             onChange={event =>
                                 openLetter(detail.document.documentId, Number(event.target.value))
                             }
@@ -177,23 +211,37 @@ export default function CoverLetter() {
                             ))}
                         </select>
 
-                        <button className="btn" type="button" disabled={busy || !!mode}
+                        <button className="btn" type="button" disabled={locked}
                             onClick={() => openEditor('revise')}>
                             수정본 추가
                         </button>
 
                         <button className="btn" type="button"
-                            disabled={busy || !!mode || detail.answers.length === 0}
+                            disabled={locked || detail.answers.length === 0}
                             onClick={() => openEditor('copy')}>
                             다른 공고에 복사
                         </button>
                     </div>
 
                     {detail.answers.map(answer => (
-                        <div key={answer.questionNo}>
+                        <section key={answer.questionNo} style={{ marginTop: 16 }}>
                             <h3>문항 {answer.questionNo} · {answer.question}</h3>
                             <p style={{ whiteSpace: 'pre-wrap' }}>{answer.answer}</p>
-                        </div>
+
+                            <button
+                                className="btn"
+                                type="button"
+                                disabled={locked || !answer.answer.trim() || !detail.document.postingId}
+                                onClick={() => reviewAnswer(answer.questionNo)}
+                            >
+                                {feedbackQuestion === answer.questionNo ? '보완점 확인 중…' : '보완점 확인'}
+                            </button>
+
+                            <QuestionFeedback
+                                loading={feedbackQuestion === answer.questionNo}
+                                result={feedbackByQuestion[answer.questionNo]}
+                            />
+                        </section>
                     ))}
                 </section>
             )}
@@ -220,7 +268,7 @@ export default function CoverLetter() {
                                         >
                                             <option value="">공고를 선택해 주세요</option>
                                             {availablePostings.map(posting => (
-                                                <option key={posting.postingId} value={posting.postingId}>
+                                                <option key={posting.id} value={posting.id}>
                                                     {posting.title}
                                                 </option>
                                             ))}
@@ -242,17 +290,12 @@ export default function CoverLetter() {
                             )}
 
                             {mode === 'copy' ? (
-                                <p>
-                                    {versionLabel(detail.selectedVersion)}의 문항과 답변을 복사해요.
-                                    새 초안을 열고 대상 공고의 문항에 맞게 수정할 수 있어요.
-                                </p>
+                                <p>{versionLabel(detail.selectedVersion)}의 문항과 답변을 복사해요.</p>
                             ) : (
                                 <>
                                     {answers.map((answer, index) => (
                                         <div className="field" key={answer.questionNo}>
-                                            <label htmlFor={`question-${index}`}>
-                                                문항 {answer.questionNo}
-                                            </label>
+                                            <label htmlFor={`question-${index}`}>문항 {answer.questionNo}</label>
                                             <input
                                                 id={`question-${index}`}
                                                 className="input"
@@ -319,5 +362,26 @@ export default function CoverLetter() {
                 </section>
             )}
         </>
+    );
+}
+
+function QuestionFeedback({ loading, result }) {
+    if (loading) return <p role="status">공고 요건을 기준으로 답변을 확인하고 있어요.</p>;
+    if (!result) return null;
+    if (result.error) return <p role="alert">{result.error}</p>;
+    if (!result.items.length) return <p className="small muted">표시할 보완점이 없어요.</p>;
+
+    return (
+        <div style={{ marginTop: 8 }}>
+            <h4>AI가 제안한 보완점</h4>
+            <ul>
+                {result.items.map((item, index) => (
+                    <li key={`${item.type}-${index}`}>
+                        <b>{feedbackLabels[item.type]} · {item.title}</b>
+                        <div>{item.description}</div>
+                    </li>
+                ))}
+            </ul>
+        </div>
     );
 }

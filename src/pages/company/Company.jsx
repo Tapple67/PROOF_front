@@ -9,6 +9,7 @@ import {
     updatePosting,
 } from '../../api/postingApi';
 import { EvidenceList } from '../../components/Evidence';
+import PostingOriginalFile from '../../components/PostingOriginalFile';
 import { CardHead, Logo, PageHead, Rate, useLoad, useToast } from '../../components/ui';
 
 const STATUS = {
@@ -51,13 +52,12 @@ export function CompanySignup() {
     const [sending, setSending] = useState(false);
     const [done, setDone] = useState(null);
 
-    const set = (key) => (event) => setForm({ ...form, [key]: event.target.value });
+    const set = key => event => setForm({ ...form, [key]: event.target.value });
 
     async function submit(event) {
         event.preventDefault();
         setError(null);
 
-        // 서버에 전송하기 전에 사업자등록증 파일 크기를 검사한다.
         if (file && file.size > MAX_FILE) {
             setError({
                 message: '사업자등록증 파일은 10MB 이하만 올릴 수 있어요.',
@@ -76,7 +76,7 @@ export function CompanySignup() {
         }
     }
 
-    const fieldError = (key) => error?.details?.find(item => item.field === key)?.reason;
+    const fieldError = key => error?.details?.find(item => item.field === key)?.reason;
     const field = (key, label, props = {}) => (
         <div className="field">
             <label htmlFor={`signup-${key}`}>{label}</label>
@@ -102,6 +102,7 @@ export function CompanySignup() {
                 <p className="small muted">
                     사업자등록증을 확인한 뒤 관리자가 승인하면 공고를 게시할 수 있어요.
                 </p>
+
                 {done ? (
                     <div style={{ marginTop: 18 }}>
                         <div className="info">
@@ -125,15 +126,18 @@ export function CompanySignup() {
                             {field('companyName', '회사명')}
                             {field('businessRegNo', '사업자등록번호', { placeholder: '123-45-67890' })}
                         </div>
+
                         <div className="grid-2">
                             {field('name', '담당자 이름')}
                             {field('industry', '업종 (선택)', { placeholder: '예: IT · 소프트웨어' })}
                         </div>
+
                         {field('email', '회사 이메일', { type: 'email' })}
                         {field('password', '비밀번호', {
                             type: 'password',
                             placeholder: '8~64자, 영문 · 숫자 · 특수문자 포함',
                         })}
+
                         <div className="field">
                             <label htmlFor="reg-cert">사업자등록증 (PDF · JPG · PNG, 10MB)</label>
                             <input
@@ -142,7 +146,7 @@ export function CompanySignup() {
                                 type="file"
                                 name="regCertFile"
                                 accept=".pdf,.jpg,.jpeg,.png"
-                                onChange={e => setFile(e.target.files[0] || null)}
+                                onChange={event => setFile(event.target.files[0] || null)}
                             />
                             {fieldError('regCertFile') && (
                                 <p className="small" style={{ color: 'var(--red)' }}>
@@ -150,12 +154,14 @@ export function CompanySignup() {
                                 </p>
                             )}
                         </div>
+
                         {error && <p role="alert" className="small">{error.message}</p>}
                         <button className="btn primary block" disabled={sending}>
                             {sending ? '보내는 중…' : '인증 요청'}
                         </button>
                     </form>
                 )}
+
                 <div className="row small" style={{ marginTop: 14, justifyContent: 'center' }}>
                     <Link className="muted" to="/login">로그인</Link>
                     <span className="muted">·</span>
@@ -166,7 +172,7 @@ export function CompanySignup() {
     );
 }
 
-// 로그인한 기업의 공고 목록을 불러와 등록·수정·삭제를 연결한다.
+// 자사 공고를 불러와 등록·수정·삭제 화면을 연결한다.
 export function CompanyHome() {
     const { state } = useLocation();
     const [postings, setPostings] = useState(null);
@@ -198,7 +204,6 @@ export function CompanyHome() {
         setDeletingId(posting.id);
 
         try {
-            // 서버가 삭제에 성공한 공고만 화면 목록에서 제거한다.
             await deletePosting(posting.id);
             setPostings(items => items.filter(item => item.id !== posting.id));
         } catch (error) {
@@ -219,6 +224,7 @@ export function CompanyHome() {
 
             <div className="card">
                 <CardHead title="우리 공고" />
+
                 {loadError ? (
                     <div className="empty" role="alert">{loadError}</div>
                 ) : postings === null ? (
@@ -228,7 +234,12 @@ export function CompanyHome() {
                 ) : (
                     <table className="table">
                         <thead>
-                            <tr><th>공고</th><th>상태</th><th>마감</th><th>관리</th></tr>
+                            <tr>
+                                <th>공고</th>
+                                <th>상태</th>
+                                <th>마감</th>
+                                <th>관리</th>
+                            </tr>
                         </thead>
                         <tbody>
                             {postings.map(posting => {
@@ -269,7 +280,7 @@ export function CompanyHome() {
     );
 }
 
-// 기존 공고 등록 경로를 등록과 수정에 함께 사용한다.
+// 등록과 수정에서 같은 공고 편집 화면을 사용한다.
 export function PostingNew() {
     const [params] = useSearchParams();
     const postingId = params.get('postingId');
@@ -284,6 +295,8 @@ function PostingEditor({ postingId }) {
     const validId = !editing || (Number.isSafeInteger(id) && id > 0);
 
     const [form, setForm] = useState(EMPTY_POSTING);
+    const [attachment, setAttachment] = useState(null);
+    const [original, setOriginal] = useState(null);
     const [currentStatus, setCurrentStatus] = useState('DRAFT');
     const [loading, setLoading] = useState(editing && validId);
     const [loadError, setLoadError] = useState('');
@@ -295,7 +308,6 @@ function PostingEditor({ postingId }) {
 
         let active = true;
 
-        // 기업 상세 응답의 공고 내용과 게시 상태를 수정 폼에 채운다.
         getCompanyPosting(id)
             .then(({ posting, status }) => {
                 if (!active) return;
@@ -309,6 +321,10 @@ function PostingEditor({ postingId }) {
                     description: posting.description ?? '',
                 });
                 setCurrentStatus(status);
+
+                if (posting.hasOriginalFile) {
+                    setOriginal({ fileName: posting.originalFileName });
+                }
             })
             .catch(error => {
                 if (active) setLoadError(error.message || '공고를 불러오지 못했어요.');
@@ -327,18 +343,33 @@ function PostingEditor({ postingId }) {
         setForm(current => ({ ...current, [name]: value }));
     }
 
+    function changeAttachment(event) {
+        const file = event.target.files[0] || null;
+
+        if (file && (!/\.(pdf|png|jpe?g)$/i.test(file.name) || file.size > MAX_FILE)) {
+            event.target.value = '';
+            setAttachment(null);
+            setSaveError({ message: 'PDF, PNG, JPG 파일을 10MB 이하로 첨부해 주세요.' });
+            return;
+        }
+
+        setAttachment(file);
+        setSaveError(null);
+    }
+
     async function submitPosting(event) {
         event.preventDefault();
         if (loading || saving || loadError || !validId) return;
 
         const title = form.title.trim();
         const description = form.description.trim();
-        if (!title || !description) {
-            setSaveError({ message: '공고명과 본문을 입력해 주세요.' });
+
+        if (!title || (!description && !attachment && !original)) {
+            setSaveError({ message: '공고 제목을 입력하고, 본문을 작성하거나 파일을 첨부해 주세요.' });
             return;
         }
 
-        // 게시 버튼은 DRAFT를 OPEN으로 바꾸고, 일반 수정은 현재 상태를 유지한다.
+        // 게시 버튼을 누르면 OPEN을 보내고, 일반 저장은 현재 상태를 사용한다.
         const publishing = event.nativeEvent.submitter?.value === 'OPEN';
         const status = publishing ? 'OPEN' : currentStatus;
         const payload = {
@@ -347,7 +378,7 @@ function PostingEditor({ postingId }) {
             careerLevel: form.careerLevel.trim() || null,
             closeAt: form.closeAt || null,
             keywords: form.keywords.trim() || null,
-            description,
+            description: description || null,
             status,
         };
 
@@ -356,9 +387,9 @@ function PostingEditor({ postingId }) {
 
         try {
             if (editing) {
-                await updatePosting(id, payload);
+                await updatePosting(id, payload, attachment);
             } else {
-                await createPosting(payload);
+                await createPosting(payload, attachment);
             }
 
             const notice = publishing
@@ -367,7 +398,6 @@ function PostingEditor({ postingId }) {
                     ? '공고를 수정했어요.'
                     : '공고를 임시 저장했어요.';
 
-            // 저장 뒤 기업 홈으로 돌아가 서버에서 목록을 다시 조회한다.
             nav('/c', { replace: true, state: { notice } });
         } catch (error) {
             setSaveError(error);
@@ -395,8 +425,12 @@ function PostingEditor({ postingId }) {
     if (!validId || loadError) {
         return (
             <>
-                <PageHead title="공고 수정"><Link to="/c" className="btn">목록</Link></PageHead>
-                <div className="empty" role="alert">{loadError || '올바른 공고 주소가 아니에요.'}</div>
+                <PageHead title="공고 수정">
+                    <Link to="/c" className="btn">목록</Link>
+                </PageHead>
+                <div className="empty" role="alert">
+                    {loadError || '올바른 공고 주소가 아니에요.'}
+                </div>
             </>
         );
     }
@@ -430,14 +464,46 @@ function PostingEditor({ postingId }) {
                     title="공고 내용"
                     sub={editing ? POSTING_STATUS[currentStatus]?.[0] : undefined}
                 />
+
                 <fieldset disabled={saving} style={{ border: 0, margin: 0, padding: 0 }}>
                     {field('title', '공고명', { required: true, maxLength: 200 })}
+
                     <div className="grid-3">
                         {field('jobCategory', '직무', { maxLength: 50 })}
                         {field('careerLevel', '경력', { maxLength: 20 })}
                         {field('closeAt', '마감 일시', { type: 'datetime-local', step: 1 })}
                     </div>
+
                     {field('keywords', '핵심 키워드', { maxLength: 500 })}
+
+                    <div className="field">
+                        <label htmlFor="posting-attachment">공고 원본 첨부</label>
+                        <input
+                            id="posting-attachment"
+                            type="file"
+                            accept=".pdf,.png,.jpg,.jpeg"
+                            onChange={changeAttachment}
+                        />
+                        <div className="small muted">PDF·PNG·JPG, 최대 10MB</div>
+
+                        {original && (
+                            <details>
+                                <summary>현재 공고 원본</summary>
+                                <PostingOriginalFile
+                                    postingId={id}
+                                    fileName={original.fileName}
+                                    company
+                                />
+                            </details>
+                        )}
+
+                        {attachment && (
+                            <p className="small muted">
+                                게시하면 선택한 파일을 공고 상세에 표시해요.
+                            </p>
+                        )}
+                    </div>
+
                     <div className="field">
                         <label htmlFor="posting-description">본문</label>
                         <textarea
@@ -447,7 +513,7 @@ function PostingEditor({ postingId }) {
                             style={{ minHeight: 200 }}
                             value={form.description}
                             onChange={changeField}
-                            required
+                            required={!attachment && !original}
                         />
                         {fieldError('description') && (
                             <p className="small">{fieldError('description')}</p>
@@ -464,6 +530,7 @@ export function Applicants() {
     const nav = useNavigate();
     const [apps] = useLoad(getApplications);
     const [sort, setSort] = useState('rate');
+
     if (!apps) return null;
 
     const list = [...apps].sort((a, b) =>
@@ -476,6 +543,7 @@ export function Applicants() {
                 title="지원자 · 신입 백엔드 개발자"
                 desc="제출 당시 매칭률과 누락된 요건을 한눈에 봐요. 행을 누르면 제출본과 근거가 열려요."
             />
+
             <div className="tabs">
                 <button className={`tab ${sort === 'rate' ? 'on' : ''}`} onClick={() => setSort('rate')}>
                     매칭률 높은 순
@@ -484,6 +552,7 @@ export function Applicants() {
                     최근 지원 순
                 </button>
             </div>
+
             <div className="card">
                 <table className="table">
                     <thead>
@@ -493,22 +562,32 @@ export function Applicants() {
                         </tr>
                     </thead>
                     <tbody>
-                        {list.map(a => (
-                            <tr key={a.applicationId} className="click" onClick={() => nav(`/c/applications/${a.applicationId}`)}>
-                                <td><b>{a.userName}</b></td>
-                                <td>{a.submittedAt}</td>
+                        {list.map(app => (
+                            <tr
+                                key={app.applicationId}
+                                className="click"
+                                onClick={() => nav(`/c/applications/${app.applicationId}`)}
+                            >
+                                <td><b>{app.userName}</b></td>
+                                <td>{app.submittedAt}</td>
                                 <td>
-                                    <b style={{ color: a.matchRate >= 75 ? 'var(--green)' : 'var(--blue)' }}>
-                                        {a.matchRate}%
+                                    <b style={{ color: app.matchRate >= 75 ? 'var(--green)' : 'var(--blue)' }}>
+                                        {app.matchRate}%
                                     </b>
                                 </td>
-                                <td>{a.matched} / {a.evaluated}</td>
+                                <td>{app.matched} / {app.evaluated}</td>
                                 <td className="small">
-                                    {a.notFound.map(n => (
-                                        <span key={n} className="badge b-red" style={{ marginRight: 4 }}>{n}</span>
+                                    {app.notFound.map(name => (
+                                        <span key={name} className="badge b-red" style={{ marginRight: 4 }}>
+                                            {name}
+                                        </span>
                                     ))}
                                 </td>
-                                <td><span className={`badge ${STATUS[a.status][1]}`}>{STATUS[a.status][0]}</span></td>
+                                <td>
+                                    <span className={`badge ${STATUS[app.status][1]}`}>
+                                        {STATUS[app.status][0]}
+                                    </span>
+                                </td>
                             </tr>
                         ))}
                     </tbody>
@@ -523,12 +602,13 @@ export function Submission() {
     const id = Number(useParams().applicationId);
     const nav = useNavigate();
     const [apps, reload] = useLoad(getApplications);
-    const [an] = useLoad(() => getAnalysis(101));
+    const [analysis] = useLoad(() => getAnalysis(101));
     const [toast, show] = useToast();
-    if (!apps || !an) return null;
 
-    const app = apps.find(a => a.applicationId === id) ?? apps[0];
-    const qs = an.results.filter(r => r.interviewQuestion);
+    if (!apps || !analysis) return null;
+
+    const app = apps.find(item => item.applicationId === id) ?? apps[0];
+    const questions = analysis.results.filter(result => result.interviewQuestion);
 
     return (
         <>
@@ -549,6 +629,7 @@ export function Submission() {
                     {app.status === 'INTERVIEW' ? '면접 제안 완료' : '면접 제안'}
                 </button>
             </PageHead>
+
             <div className="split left">
                 <div className="col">
                     <div className="card">
@@ -559,21 +640,23 @@ export function Submission() {
                         </div>
                         <span className="badge b-blue" style={{ marginTop: 8 }}>제출본 고정</span>
                     </div>
+
                     <div className="card">
                         <CardHead title="면접 질문 준비" sub="근거가 부족한 요건 중심" />
-                        {qs.map(r => (
-                            <div key={r.requirementId} className="quote" style={{ marginBottom: 8 }}>
-                                <b>{r.interviewQuestion}</b>
+                        {questions.map(result => (
+                            <div key={result.requirementId} className="quote" style={{ marginBottom: 8 }}>
+                                <b>{result.interviewQuestion}</b>
                                 <div className="small muted">
-                                    {r.verdict === 'NOT_FOUND' ? '누락' : '보완 필요'}
+                                    {result.verdict === 'NOT_FOUND' ? '누락' : '보완 필요'}
                                 </div>
                             </div>
                         ))}
                     </div>
                 </div>
+
                 <div className="card">
                     <CardHead title="요건별 근거 · 원문으로 이동" sub="요건을 누르면 제출 자료의 해당 위치가 열려요" />
-                    <EvidenceList results={an.results} />
+                    <EvidenceList results={analysis.results} />
                 </div>
             </div>
             {toast}

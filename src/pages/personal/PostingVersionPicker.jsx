@@ -25,7 +25,7 @@ export default function PostingVersionPicker({
     useEffect(() => {
         let active = true;
 
-        // 로그인한 사용자의 자료 목록에서 현재 비교에 지원하는 자료만 가져온다.
+        // 비교와 추천에서 지원하는 자료 목록을 조회한다.
         getDocuments()
             .then(items => {
                 if (active) {
@@ -44,18 +44,26 @@ export default function PostingVersionPicker({
         };
     }, []);
 
-    // 자료를 접거나 다른 자료를 열어도 부모 화면에 있는 선택 목록은 유지된다.
-    function changeVersionSelection(versionId, checked) {
+    function changeVersionSelection(document, versionId, checked) {
         const nextIds = checked
             ? [...new Set([...documentVersionIds, versionId])]
             : documentVersionIds.filter(id => id !== versionId);
 
-        onSelectionChange(nextIds);
+        // 공고 상세가 첨삭에 사용할 이력서와 버전을 식별할 수 있게 전달한다.
+        onSelectionChange(nextIds, {
+            documentId: document.documentId,
+            docType: document.docType,
+            versionId,
+            checked,
+        });
     }
 
     return (
         <section className="card">
-            <CardHead title="비교할 자료 버전" sub="자료를 펼쳐 비교할 버전을 선택하세요." />
+            <CardHead
+                title="비교할 자료 버전"
+                sub="자료 이름을 눌러 펼친 뒤, 추출 완료된 버전을 체크해 주세요."
+            />
 
             {loading && <p role="status">내 자료를 불러오는 중이에요.</p>}
             {error && <p role="alert">{error}</p>}
@@ -84,7 +92,7 @@ function DocumentVersionGroup({ document, documentVersionIds, onToggleVersion })
 
     return (
         <details onToggle={event => setOpen(event.currentTarget.open)}>
-            <summary>
+            <summary style={{ cursor: 'pointer' }}>
                 {document.title} · {DOCUMENT_TYPES[document.docType]}
             </summary>
 
@@ -92,7 +100,9 @@ function DocumentVersionGroup({ document, documentVersionIds, onToggleVersion })
                 <DocumentVersionOptions
                     documentId={document.documentId}
                     documentVersionIds={documentVersionIds}
-                    onToggleVersion={onToggleVersion}
+                    onToggleVersion={(versionId, checked) =>
+                        onToggleVersion(document, versionId, checked)
+                    }
                 />
             )}
         </details>
@@ -107,7 +117,7 @@ function DocumentVersionOptions({ documentId, documentVersionIds, onToggleVersio
     useEffect(() => {
         let active = true;
 
-        // 자료를 펼칠 때 상세 API로 최신 버전과 이전 버전을 함께 조회한다.
+        // 자료를 펼치면 최신 버전과 이전 버전을 함께 조회한다.
         getDocument(documentId)
             .then(detail => {
                 if (active) setVersions(detail.versions ?? []);
@@ -141,9 +151,9 @@ function DocumentVersionOptions({ documentId, documentVersionIds, onToggleVersio
                                 type="checkbox"
                                 checked={checked}
                                 disabled={!ready && !checked}
-                                onChange={event => {
-                                    onToggleVersion(version.versionId, event.target.checked);
-                                }}
+                                onChange={event =>
+                                    onToggleVersion(version.versionId, event.target.checked)
+                                }
                             />
                             {' '}v{version.versionNo}
                             {version.fileName && ` · ${version.fileName}`}

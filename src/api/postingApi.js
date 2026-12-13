@@ -1,63 +1,61 @@
 import { request } from './http';
 
-// 게시 중인 공고 목록을 조회한다.
 export function getPostings() {
     return request('/api/v1/postings1');
 }
 
-// 공개 공고의 본문과 현재 버전의 요건을 조회한다.
 export function getPosting(postingId) {
-    return request(`/api/v1/postings1/${postingId}`);
+    return request('/api/v1/postings1/' + postingId);
 }
 
-// 로그인한 기업의 공고 목록을 조회하며 임시 저장 공고도 포함한다.
+// 원본은 인증이 필요한 API에서 Blob으로 받는다.
+export function getPostingOriginal(postingId, company = false) {
+    const base = company ? '/api/v1/company/postings' : '/api/v1/postings1';
+    return request(base + '/' + postingId + '/original', { responseType: 'blob' });
+}
+
 export function getCompanyPostings() {
     return request('/api/v1/company/postings');
 }
 
-// 자사 공고의 상세 내용과 현재 게시 상태를 조회한다.
 export function getCompanyPosting(postingId) {
-    return request(`/api/v1/company/postings/${postingId}`);
+    return request('/api/v1/company/postings/' + postingId);
 }
 
-// 기업 담당자가 새 공고를 임시 저장하거나 게시한다.
-export function createPosting(form) {
-    return request('/api/v1/postings', {
+// Spring이 JSON 공고 정보와 첨부 파일을 별도 파트로 받는다.
+function postingForm(posting, file) {
+    const body = new FormData();
+    body.append('posting', new Blob([JSON.stringify(posting)], { type: 'application/json' }));
+    if (file) body.append('file', file);
+    return body;
+}
+
+export function createPosting(posting, file) {
+    return request('/api/v1/company/postings', {
         method: 'POST',
-        body: form,
+        body: postingForm(posting, file),
     });
 }
 
-// 기업 담당자가 기존 자사 공고를 수정한다.
-export function updatePosting(postingId, form) {
-    return request(`/api/v1/postings2/${postingId}`, {
+export function updatePosting(postingId, posting, file) {
+    return request('/api/v1/company/postings/' + postingId, {
         method: 'PUT',
-        body: form,
+        body: postingForm(posting, file),
     });
 }
 
-// 기업 담당자가 자사 공고를 삭제한다.
 export function deletePosting(postingId) {
-    return request(`/api/v1/postings3/${postingId}`, {
-        method: 'DELETE',
-    });
+    return request('/api/v1/postings3/' + postingId, { method: 'DELETE' });
 }
 
-// 로그인한 사용자가 저장한 관심 공고 목록을 조회한다.
 export function getBookmarks() {
     return request('/api/b1/book');
 }
 
-// 공고를 관심 목록에 추가한다.
 export function addBookmark(postingId) {
-    return request(`/api/b1/${postingId}`, {
-        method: 'POST',
-    });
+    return request('/api/b1/' + postingId, { method: 'POST' });
 }
 
-// 공고를 관심 목록에서 해제한다.
 export function removeBookmark(postingId) {
-    return request(`/api/b1/${postingId}`, {
-        method: 'DELETE',
-    });
+    return request('/api/b1/' + postingId, { method: 'DELETE' });
 }

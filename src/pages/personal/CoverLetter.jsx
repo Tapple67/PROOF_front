@@ -1,387 +1,342 @@
 import { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { getDocument, getDocuments } from '../../api/api';
 import { request } from '../../api/http';
 import { getPostings } from '../../api/postingApi';
 import { CardHead, PageHead } from '../../components/ui';
 
-const endpoint = '/api/v1/cover-letters';
-const emptyAnswer = { questionNo: 1, question: '', answer: '', charLimit: null };
+const FEEDBACK_ENDPOINT = '/api/v1/cover-letters/resumes';
 
-const feedbackLabels = {
+const PARSE_STATUS_LABELS = {
+    PENDING: '추출 대기',
+    PROCESSING: '추출 중',
+    DONE: '추출 완료',
+    FAILED: '추출 실패',
+};
+
+const FEEDBACK_LABELS = {
     missing: '누락',
     supplement: '보완',
     talent: '인재상',
 };
 
-function versionLabel(version) {
-    return version.versionNo === 1 ? '최초 작성본' : `${version.versionNo - 1}차 수정본`;
+export default function CoverLetter() {
+    const [params] = useSearchParams();
+    const initialPostingId = params.get('postingId') ?? '';
+    const initialDocumentId = params.get('documentId') ?? '';
+    const initialVersionId = params.get('versionId') ?? '';
+
+    return (
+        <ResumeFeedbackPage
+            key={`${initialPostingId}:${initialDocumentId}:${initialVersionId}`}
+            initialPostingId={initialPostingId}
+            initialDocumentId={initialDocumentId}
+            initialVersionId={initialVersionId}
+        />
+    );
 }
 
-export default function CoverLetter() {
-    const [letters, setLetters] = useState([]);
+function ResumeFeedbackPage({ initialPostingId, initialDocumentId, initialVersionId }) {
     const [postings, setPostings] = useState([]);
-    const [detail, setDetail] = useState(null);
-    const [mode, setMode] = useState('');
-    const [title, setTitle] = useState('');
+    const [resumes, setResumes] = useState([]);
+    const [versions, setVersions] = useState([]);
+
     const [postingId, setPostingId] = useState('');
-    const [answers, setAnswers] = useState([]);
-    const [error, setError] = useState('');
-    const [busy, setBusy] = useState(true);
-    const [feedbackByQuestion, setFeedbackByQuestion] = useState({});
-    const [feedbackQuestion, setFeedbackQuestion] = useState(null);
+    const [documentId, setDocumentId] = useState('');
+    const [versionId, setVersionId] = useState('');
+
+    const [loadingChoices, setLoadingChoices] = useState(true);
+    const [loadingVersions, setLoadingVersions] = useState(false);
+    const [loadingText, setLoadingText] = useState(false);
+    const [submitting, setSubmitting] = useState(false);
+
+    const [choicesError, setChoicesError] = useState('');
+    const [versionsError, setVersionsError] = useState('');
+    const [textError, setTextError] = useState('');
+    const [feedbackError, setFeedbackError] = useState('');
+
+    const [resumeText, setResumeText] = useState('');
+    const [feedback, setFeedback] = useState(null);
 
     useEffect(() => {
         let active = true;
 
-        // 저장한 자소서와 작성·복사에 쓸 공개 공고를 조회한다.
-        Promise.all([request(endpoint), getPostings()])
-            .then(([saved, openPostings]) => {
-                if (active) {
-                    setLetters(saved);
-                    setPostings(openPostings);
+        // 게시 중인 공고와 로그인한 사용자의 이력서를 불러온다.
+        Promise.all([getPostings(), getDocuments()])
+            .then(([openPostings, ownedDocuments]) => {
+                if (!active) return;
+
+                const ownedResumes = ownedDocuments.filter(item => item.docType === 'RESUME');
+                setPostings(openPostings);
+                setResumes(ownedResumes);
+
+                // 공고 상세에서 받은 ID도 조회 결과에 있는 항목만 선택한다.
+                if (openPostings.some(item => String(item.id) === initialPostingId)) {
+                    setPostingId(initialPostingId);
+                }
+                if (ownedResumes.some(item => String(item.documentId) === initialDocumentId)) {
+                    setDocumentId(initialDocumentId);
                 }
             })
-            .catch(failure => {
-                if (active) setError(failure.message);
+            .catch(error => {
+                if (active) setChoicesError(error.message || '공고와 이력서 목록을 불러오지 못했어요.');
             })
             .finally(() => {
-                if (active) setBusy(false);
+                if (active) setLoadingChoices(false);
             });
 
         return () => {
             active = false;
         };
-    }, []);
+    }, [initialPostingId, initialDocumentId]);
 
-    async function run(action) {
-        setError('');
-        setBusy(true);
+    useEffect(() => {
+        if (!documentId) return;
 
-        try {
-            await action();
-        } catch (failure) {
-            setError(failure.message);
-        } finally {
-            setBusy(false);
-        }
+        let active = true;
+        setLoadingVersions(true);
+
+        // 사용자가 고른 이력서의 버전 목록을 조회한다.
+        getDocument(documentId)
+            .then(detail => {
+                if (!active) return;
+
+                const items = detail.versions ?? [];
+                setVersions(items);
+
+                const initialVersion = items.find(item =>
+                    String(item.versionId) === initialVersionId && item.parseStatus === 'DONE',
+                );
+                if (documentId === initialDocumentId && initialVersion) {
+                    setVersionId(initialVersionId);
+                }
+            })
+            .catch(error => {
+                if (active) setVersionsError(error.message || '이력서 버전을 불러오지 못했어요.');
+            })
+            .finally(() => {
+                if (active) setLoadingVersions(false);
+            });
+
+        return () => {
+            active = false;
+        };
+    }, [documentId, initialDocumentId, initialVersionId]);
+
+    useEffect(() => {
+        if (!documentId || !versionId) return;
+
+        let active = true;
+        setLoadingText(true);
+
+        // PDF에서 추출해 저장한 자기소개를 선택한 버전 기준으로 가져온다.
+        request(`${FEEDBACK_ENDPOINT}/${documentId}/versions/${versionId}/text`)
+            .then(text => {
+                if (active) setResumeText(text);
+            })
+            .catch(error => {
+                if (active) setTextError(error.message || '추출된 자기소개를 불러오지 못했어요.');
+            })
+            .finally(() => {
+                if (active) setLoadingText(false);
+            });
+
+        return () => {
+            active = false;
+        };
+    }, [documentId, versionId]);
+
+    function clearFeedback() {
+        setFeedback(null);
+        setFeedbackError('');
     }
 
-    function openEditor(nextMode) {
-        setMode(nextMode);
-        setTitle('');
-        setPostingId('');
-        setAnswers(nextMode === 'revise' ? detail.answers : [emptyAnswer]);
-        setError('');
+    function changePosting(event) {
+        setPostingId(event.target.value);
+        clearFeedback();
     }
 
-    function updateAnswer(index, field, value) {
-        setAnswers(current => current.map((item, i) =>
-            i === index ? { ...item, [field]: value } : item,
-        ));
+    function changeDocument(event) {
+        setDocumentId(event.target.value);
+        setVersionId('');
+        setVersions([]);
+        setLoadingVersions(false);
+        setLoadingText(false);
+        setVersionsError('');
+        setTextError('');
+        setResumeText('');
+        clearFeedback();
     }
 
-    // 작성본을 바꿀 때 이전 버전의 피드백을 화면에서 지운다.
-    function showDetail(saved) {
-        setDetail(saved);
-        setFeedbackByQuestion({});
-        setMode('');
+    function changeVersion(event) {
+        setVersionId(event.target.value);
+        setLoadingText(false);
+        setTextError('');
+        setResumeText('');
+        clearFeedback();
     }
 
-    function openLetter(documentId, versionId) {
-        return run(async () => {
-            const path = versionId
-                ? `${endpoint}/${documentId}?versionId=${versionId}`
-                : `${endpoint}/${documentId}`;
+    const canSubmit = Boolean(postingId && documentId && versionId && resumeText.trim())
+        && !loadingText && !submitting;
 
-            showDetail(await request(path));
-        });
-    }
-
-    function save(event) {
+    // Spring은 저장된 원문을 읽어 선택한 공고 기준으로 첨삭을 요청한다.
+    async function submitFeedback(event) {
         event.preventDefault();
+        if (!canSubmit) return;
 
-        return run(async () => {
-            let path = endpoint;
-            let body;
-
-            if (mode === 'copy') {
-                path += `/${detail.document.documentId}/versions/${detail.selectedVersion.versionId}/copy`;
-                body = { postingId: Number(postingId), title: title.trim() };
-            } else if (mode === 'revise') {
-                path += `/${detail.document.documentId}/versions`;
-                body = { answers };
-            } else {
-                body = { postingId: Number(postingId), title: title.trim(), answers };
-            }
-
-            const saved = await request(path, { method: 'POST', body });
-            setLetters(current => [
-                saved.document,
-                ...current.filter(item => item.documentId !== saved.document.documentId),
-            ]);
-            showDetail(saved);
-        });
-    }
-
-    // 선택한 작성본의 저장된 문항을 기준으로 피드백을 받는다.
-    async function reviewAnswer(questionNo) {
-        if (busy || mode || feedbackQuestion !== null) return;
-
-        const path = `${endpoint}/${detail.document.documentId}`
-            + `/versions/${detail.selectedVersion.versionId}/questions/${questionNo}/feedback`;
-
-        setFeedbackQuestion(questionNo);
-        setFeedbackByQuestion(current => ({
-            ...current,
-            [questionNo]: null,
-        }));
+        setSubmitting(true);
+        clearFeedback();
 
         try {
-            const feedback = await request(path, { method: 'POST' });
-            setFeedbackByQuestion(current => ({
-                ...current,
-                [questionNo]: { items: feedback.items },
-            }));
-        } catch (failure) {
-            setFeedbackByQuestion(current => ({
-                ...current,
-                [questionNo]: { error: failure.message || '보완점을 불러오지 못했어요.' },
-            }));
+            const query = new URLSearchParams({ postingId });
+            const path = `${FEEDBACK_ENDPOINT}/${documentId}/versions/${versionId}/feedback?${query}`;
+            const result = await request(path, { method: 'POST' });
+            setFeedback(result.items ?? []);
+        } catch (error) {
+            setFeedbackError(error.message || '첨삭 결과를 불러오지 못했어요.');
         } finally {
-            setFeedbackQuestion(null);
+            setSubmitting(false);
         }
     }
-
-    const feedbackBusy = feedbackQuestion !== null;
-    const locked = busy || feedbackBusy || Boolean(mode);
-    const availablePostings = postings.filter(posting =>
-        mode !== 'copy' || posting.id !== detail?.document.postingId,
-    );
 
     return (
         <>
             <PageHead
-                title="자기소개서"
-                desc="공고별 자소서를 작성하고 저장한 문항의 보완점을 확인해요."
-            >
-                <button className="btn primary" type="button" disabled={locked}
-                    onClick={() => openEditor('create')}>
-                    자소서 작성
-                </button>
-            </PageHead>
-
-            {error && <p role="alert">{error}</p>}
+                title="자기소개서 첨삭"
+                desc="이력서에서 추출한 자기소개를 선택한 공고에 맞춰 점검해요."
+            />
 
             <section className="card">
-                <CardHead title="내 자기소개서" />
-                {!busy && !error && letters.length === 0 && <p>저장한 자기소개서가 없어요.</p>}
+                <CardHead title="첨삭할 공고와 이력서" />
 
-                {letters.map(letter => (
-                    <div className="list-row" key={letter.documentId}>
-                        <div>
-                            <b>{letter.title}</b>
-                            <div className="small muted">{letter.postingTitle}</div>
+                {loadingChoices && <p role="status">공고와 이력서를 불러오는 중이에요.</p>}
+                {choicesError && <p role="alert">{choicesError}</p>}
+
+                {!loadingChoices && !choicesError && postings.length === 0 && (
+                    <p className="muted">선택할 수 있는 게시 중인 공고가 없어요.</p>
+                )}
+
+                {!loadingChoices && !choicesError && resumes.length === 0 && (
+                    <p className="muted">
+                        등록한 이력서가 없어요. <Link to="/p/documents">내 자료에서 이력서 등록</Link>
+                    </p>
+                )}
+
+                <form onSubmit={submitFeedback}>
+                    <fieldset
+                        disabled={loadingChoices || Boolean(choicesError) || submitting}
+                        style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}
+                    >
+                        <div className="field">
+                            <label htmlFor="feedback-posting">채용공고</label>
+                            <select
+                                id="feedback-posting"
+                                className="input"
+                                value={postingId}
+                                onChange={changePosting}
+                                required
+                            >
+                                <option value="">공고를 선택해 주세요</option>
+                                {postings.map(posting => (
+                                    <option key={posting.id} value={posting.id}>
+                                        {[posting.orgName, posting.title].filter(Boolean).join(' · ')}
+                                    </option>
+                                ))}
+                            </select>
                         </div>
-                        <span className="spacer" />
-                        <button className="btn" type="button" disabled={locked}
-                            onClick={() => openLetter(letter.documentId)}>
-                            열기
+
+                        <div className="field">
+                            <label htmlFor="feedback-document">이력서</label>
+                            <select
+                                id="feedback-document"
+                                className="input"
+                                value={documentId}
+                                onChange={changeDocument}
+                                required
+                            >
+                                <option value="">이력서를 선택해 주세요</option>
+                                {resumes.map(resume => (
+                                    <option key={resume.documentId} value={resume.documentId}>
+                                        {resume.title}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div className="field">
+                            <label htmlFor="feedback-version">이력서 버전</label>
+                            <select
+                                id="feedback-version"
+                                className="input"
+                                value={versionId}
+                                onChange={changeVersion}
+                                disabled={!documentId || loadingVersions}
+                                required
+                            >
+                                <option value="">
+                                    {loadingVersions ? '버전을 불러오는 중이에요' : '버전을 선택해 주세요'}
+                                </option>
+                                {versions.map(version => (
+                                    <option
+                                        key={version.versionId}
+                                        value={version.versionId}
+                                        disabled={version.parseStatus !== 'DONE'}
+                                    >
+                                        {[
+                                            `v${version.versionNo}`,
+                                            version.fileName,
+                                            PARSE_STATUS_LABELS[version.parseStatus] ?? '상태 확인 필요',
+                                        ].filter(Boolean).join(' · ')}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        {versionsError && <p role="alert">{versionsError}</p>}
+
+                        {documentId && !loadingVersions && !versionsError
+                            && !versions.some(version => version.parseStatus === 'DONE') && (
+                            <p className="small muted">추출이 완료된 이력서 버전이 있어야 첨삭할 수 있어요.</p>
+                        )}
+
+                        {loadingText && <p role="status">추출된 자기소개를 불러오는 중이에요.</p>}
+                        {textError && <p role="alert">{textError}</p>}
+
+                        {resumeText && (
+                            <section style={{ marginBottom: 16 }}>
+                                <h3>이력서에서 추출한 자기소개</h3>
+                                <div className="quote" style={{ whiteSpace: 'pre-wrap', marginTop: 8 }}>
+                                    {resumeText}
+                                </div>
+                            </section>
+                        )}
+
+                        <button className="btn primary" type="submit" disabled={!canSubmit}>
+                            {submitting ? '첨삭 중…' : '첨삭 받기'}
                         </button>
-                    </div>
-                ))}
+                    </fieldset>
+                </form>
             </section>
 
-            {detail && (
-                <section className="card" style={{ marginTop: 16 }}>
-                    <CardHead title={detail.document.title} sub={detail.document.postingTitle} />
+            {feedbackError && <p role="alert">{feedbackError}</p>}
 
-                    <div className="row">
-                        <label htmlFor="letter-version">수정 이력</label>
-                        <select
-                            id="letter-version"
-                            value={detail.selectedVersion.versionId}
-                            disabled={locked}
-                            onChange={event =>
-                                openLetter(detail.document.documentId, Number(event.target.value))
-                            }
-                        >
-                            {detail.versions.map(version => (
-                                <option value={version.versionId} key={version.versionId}>
-                                    {versionLabel(version)}
-                                </option>
-                            ))}
-                        </select>
-
-                        <button className="btn" type="button" disabled={locked}
-                            onClick={() => openEditor('revise')}>
-                            수정본 추가
-                        </button>
-
-                        <button className="btn" type="button"
-                            disabled={locked || detail.answers.length === 0}
-                            onClick={() => openEditor('copy')}>
-                            다른 공고에 복사
-                        </button>
-                    </div>
-
-                    {detail.answers.map(answer => (
-                        <section key={answer.questionNo} style={{ marginTop: 16 }}>
-                            <h3>문항 {answer.questionNo} · {answer.question}</h3>
-                            <p style={{ whiteSpace: 'pre-wrap' }}>{answer.answer}</p>
-
-                            <button
-                                className="btn"
-                                type="button"
-                                disabled={locked || !answer.answer.trim() || !detail.document.postingId}
-                                onClick={() => reviewAnswer(answer.questionNo)}
-                            >
-                                {feedbackQuestion === answer.questionNo ? '보완점 확인 중…' : '보완점 확인'}
-                            </button>
-
-                            <QuestionFeedback
-                                loading={feedbackQuestion === answer.questionNo}
-                                result={feedbackByQuestion[answer.questionNo]}
-                            />
-                        </section>
-                    ))}
-                </section>
-            )}
-
-            {mode && (
-                <section className="card" style={{ marginTop: 16 }}>
-                    <CardHead title={
-                        mode === 'copy' ? '다른 공고에 복사'
-                            : mode === 'revise' ? '수정본 추가' : '자소서 작성'
-                    } />
-
-                    <form onSubmit={save}>
-                        <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0 }}>
-                            {mode !== 'revise' && (
-                                <>
-                                    <div className="field">
-                                        <label htmlFor="letter-posting">대상 공고</label>
-                                        <select
-                                            id="letter-posting"
-                                            className="input"
-                                            value={postingId}
-                                            required
-                                            onChange={event => setPostingId(event.target.value)}
-                                        >
-                                            <option value="">공고를 선택해 주세요</option>
-                                            {availablePostings.map(posting => (
-                                                <option key={posting.id} value={posting.id}>
-                                                    {posting.title}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </div>
-
-                                    <div className="field">
-                                        <label htmlFor="letter-title">자소서 제목</label>
-                                        <input
-                                            id="letter-title"
-                                            className="input"
-                                            value={title}
-                                            required
-                                            maxLength={200}
-                                            onChange={event => setTitle(event.target.value)}
-                                        />
-                                    </div>
-                                </>
-                            )}
-
-                            {mode === 'copy' ? (
-                                <p>{versionLabel(detail.selectedVersion)}의 문항과 답변을 복사해요.</p>
-                            ) : (
-                                <>
-                                    {answers.map((answer, index) => (
-                                        <div className="field" key={answer.questionNo}>
-                                            <label htmlFor={`question-${index}`}>문항 {answer.questionNo}</label>
-                                            <input
-                                                id={`question-${index}`}
-                                                className="input"
-                                                value={answer.question}
-                                                required
-                                                maxLength={300}
-                                                onChange={event =>
-                                                    updateAnswer(index, 'question', event.target.value)
-                                                }
-                                            />
-
-                                            <label htmlFor={`answer-${index}`}>답변</label>
-                                            <textarea
-                                                id={`answer-${index}`}
-                                                className="input"
-                                                value={answer.answer}
-                                                maxLength={10000}
-                                                onChange={event =>
-                                                    updateAnswer(index, 'answer', event.target.value)
-                                                }
-                                            />
-
-                                            {answers.length > 1 && (
-                                                <button
-                                                    className="btn"
-                                                    type="button"
-                                                    onClick={() => setAnswers(current =>
-                                                        current.filter((_, i) => i !== index),
-                                                    )}
-                                                >
-                                                    문항 삭제
-                                                </button>
-                                            )}
-                                        </div>
-                                    ))}
-
-                                    <button
-                                        className="btn"
-                                        type="button"
-                                        disabled={answers.length >= 30}
-                                        onClick={() => setAnswers(current => [
-                                            ...current,
-                                            {
-                                                ...emptyAnswer,
-                                                questionNo: Math.max(...current.map(item => item.questionNo)) + 1,
-                                            },
-                                        ])}
-                                    >
-                                        문항 추가
-                                    </button>
-                                </>
-                            )}
-
-                            <div className="row" style={{ marginTop: 12 }}>
-                                <button className="btn" type="button" onClick={() => setMode('')}>
-                                    취소
-                                </button>
-                                <button className="btn primary" type="submit">
-                                    {mode === 'copy' ? '초안 복사' : '저장'}
-                                </button>
+            {feedback !== null && (
+                <section className="card">
+                    <CardHead title="공고 기준 보완점" />
+                    {feedback.length === 0 ? (
+                        <p className="muted">표시할 보완점이 없어요.</p>
+                    ) : (
+                        feedback.map((item, index) => (
+                            <div className="list-row" key={`${item.type}-${index}`}>
+                                <div>
+                                    <b>{FEEDBACK_LABELS[item.type] ?? '보완'} · {item.title}</b>
+                                    <p>{item.description}</p>
+                                </div>
                             </div>
-                        </fieldset>
-                    </form>
+                        ))
+                    )}
                 </section>
             )}
         </>
-    );
-}
-
-function QuestionFeedback({ loading, result }) {
-    if (loading) return <p role="status">공고 요건을 기준으로 답변을 확인하고 있어요.</p>;
-    if (!result) return null;
-    if (result.error) return <p role="alert">{result.error}</p>;
-    if (!result.items.length) return <p className="small muted">표시할 보완점이 없어요.</p>;
-
-    return (
-        <div style={{ marginTop: 8 }}>
-            <h4>AI가 제안한 보완점</h4>
-            <ul>
-                {result.items.map((item, index) => (
-                    <li key={`${item.type}-${index}`}>
-                        <b>{feedbackLabels[item.type]} · {item.title}</b>
-                        <div>{item.description}</div>
-                    </li>
-                ))}
-            </ul>
-        </div>
     );
 }

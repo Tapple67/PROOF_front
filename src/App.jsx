@@ -1,75 +1,101 @@
 import { useEffect, useState } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
 import { restoreSession } from './api/api';
 import { getAccessToken } from './api/http';
-import { AdminLayout, CompanyLayout, HOME_BY_ROLE, PersonalLayout, getRole } from './components/ui';
+import {
+    AdminLayout, CompanyLayout, HOME_BY_ROLE, PageHead, PersonalLayout, getRole,
+} from './components/ui';
 import { Login, Signup } from './pages/Auth';
-import Home from './pages/personal/Home';
-import Documents from './pages/personal/Documents';
-import { SpaceEdit, SpaceImporting, SpaceMap } from './pages/personal/Space';
-import { RecommendProgress, RecommendResult } from './pages/personal/Recommend';
-import { Compare, EvidencePage, PostingDetail } from './pages/personal/Posting';
+import { Companies, Reports } from './pages/admin/Admin';
+import { CompanyHome, CompanySignup, PostingNew } from './pages/company/Company';
 import CoverLetter from './pages/personal/CoverLetter';
-import { Applications, Apply } from './pages/personal/Apply';
-import { Applicants, CompanyHome, CompanySignup, PostingNew, Submission } from './pages/company/Company';
-import { AdminApplications, Companies, Dashboard, Queue, Reports } from './pages/admin/Admin';
-/** 권한 확인: 로그인하지 않았으면 로그인 화면으로, 역할이 다르면 내 역할의 첫 화면으로 */
+import Documents from './pages/personal/Documents';
+import Home from './pages/personal/Home';
+import { PostingDetail } from './pages/personal/Posting';
+import { RecommendProgress, RecommendResult } from './pages/personal/Recommend';
+
+// 로그인 상태와 역할을 확인해 접근할 화면을 결정한다.
 function Guard({ role, children }) {
     if (!getAccessToken()) {
-        return <Navigate to="/login" replace/>;
+        return <Navigate to="/login" replace />;
     }
-    return getRole() === role ? <>{children}</> : <Navigate to={HOME_BY_ROLE[getRole()] || '/login'} replace/>;
+
+    const loginRole = getRole();
+    return loginRole === role
+        ? children
+        : <Navigate to={HOME_BY_ROLE[loginRole] || '/login'} replace />;
 }
-/** 첫 화면: 로그인했으면 역할별 첫 화면, 아니면 로그인 화면 */
+
 function Start() {
-    return <Navigate to={(getAccessToken() && HOME_BY_ROLE[getRole()]) || '/login'} replace/>;
+    const home = getAccessToken() && HOME_BY_ROLE[getRole()];
+    return <Navigate to={home || '/login'} replace />;
 }
+
+// 샘플 데이터 화면의 경로에는 연동 상태를 표시한다.
+function PendingScreen({ title }) {
+    return <PageHead title={title} desc="이 화면은 데이터 연동을 준비 중이에요." />;
+}
+
+function OperationsHome() {
+    return (
+        <PageHead title="운영 대시보드">
+            <Link to="/a/companies" className="btn">기업 가입 승인</Link>
+            <Link to="/a/reports" className="btn">신고 처리</Link>
+        </PageHead>
+    );
+}
+
 export default function App() {
-    // 새로고침 · 새 탭이면 Refresh Token 쿠키로 로그인을 먼저 복원한 뒤 화면을 그린다 (가드가 역할을 보기 전에)
     const [ready, setReady] = useState(false);
+
+    // 새로고침하면 세션을 복원한 뒤 역할별 경로를 검사한다.
     useEffect(() => {
         restoreSession().finally(() => setReady(true));
     }, []);
-    if (!ready)
-        return null;
-    return (<BrowserRouter>
-      <Routes>
-        <Route path="/" element={<Start />}/>
-        <Route path="/login" element={<Login />}/>                {/* P01 */}
-        <Route path="/signup" element={<Signup />}/>
-        <Route path="/c/signup" element={<CompanySignup />}/>     {/* C01 */}
 
-        <Route path="/p" element={<Guard role="PERSONAL"><PersonalLayout /></Guard>}>
-          <Route index element={<Home />}/>                                   {/* P02 */}
-          <Route path="documents" element={<Documents />}/>                   {/* P03 */}
-          <Route path="space/importing" element={<SpaceImporting />}/>        {/* P04 */}
-          <Route path="space" element={<SpaceMap />}/>                        {/* P05 */}
-          <Route path="space/:nodeId" element={<SpaceEdit />}/>               {/* P06 */}
-          <Route path="recommend/progress" element={<RecommendProgress />}/>  {/* P07 · P08 */}
-          <Route path="recommend" element={<RecommendResult />}/>             {/* P09 */}
-          <Route path="postings/:postingId" element={<PostingDetail />}/>     {/* P10 */}
-          <Route path="cover-letter" element={<CoverLetter />}/>              {/* P11 */}
-          <Route path="analyses/:analysisId" element={<EvidencePage />}/>     {/* P12 */}
-          <Route path="compare" element={<Compare />}/>                       {/* P13 */}
-          <Route path="apply/:postingId" element={<Apply />}/>                {/* P14 */}
-          <Route path="applications" element={<Applications />}/>             {/* P15 */}
-        </Route>
+    if (!ready) return null;
 
-        <Route path="/c" element={<Guard role="COMPANY"><CompanyLayout /></Guard>}>
-          <Route index element={<CompanyHome />}/>                            {/* C02 */}
-          <Route path="postings/new" element={<PostingNew />}/>               {/* C03 */}
-          <Route path="applicants" element={<Applicants />}/>                 {/* C04 */}
-          <Route path="applications/:applicationId" element={<Submission />}/>{/* C05 */}
-        </Route>
+    return (
+        <BrowserRouter>
+            <Routes>
+                <Route path="/" element={<Start />} />
+                <Route path="/login" element={<Login />} />
+                <Route path="/signup" element={<Signup />} />
+                <Route path="/c/signup" element={<CompanySignup />} />
 
-        <Route path="/a" element={<Guard role="ADMIN"><AdminLayout /></Guard>}>
-          <Route index element={<Dashboard />}/>                              {/* A01 */}
-          <Route path="companies" element={<Companies />}/>                   {/* A02 */}
-          <Route path="reports" element={<Reports />}/>                       {/* A03 */}
-          <Route path="applications" element={<AdminApplications />}/>        {/* A05 */}
-          <Route path="queue" element={<Queue />}/>                           {/* A06 */}
-        </Route>
-        <Route path="*" element={<Navigate to="/" replace/>}/>
-      </Routes>
-    </BrowserRouter>);
+                <Route path="/p" element={<Guard role="PERSONAL"><PersonalLayout /></Guard>}>
+                    <Route index element={<Home />} />
+                    <Route path="documents" element={<Documents />} />
+                    <Route path="space/importing" element={<Navigate to="/p/space" replace />} />
+                    <Route path="space" element={<PendingScreen title="경험 공간" />} />
+                    <Route path="space/:nodeId" element={<PendingScreen title="경험 공간" />} />
+                    <Route path="recommend/progress" element={<RecommendProgress />} />
+                    <Route path="recommend" element={<RecommendResult />} />
+                    <Route path="postings/:postingId" element={<PostingDetail />} />
+                    <Route path="cover-letter" element={<CoverLetter />} />
+                    <Route path="analyses/:analysisId" element={<PendingScreen title="분석 이력" />} />
+                    <Route path="compare" element={<PendingScreen title="수정 전후 비교" />} />
+                    <Route path="apply/:postingId" element={<PendingScreen title="지원서 제출" />} />
+                    <Route path="applications" element={<PendingScreen title="내 지원 내역" />} />
+                </Route>
+
+                <Route path="/c" element={<Guard role="COMPANY"><CompanyLayout /></Guard>}>
+                    <Route index element={<CompanyHome />} />
+                    <Route path="postings/new" element={<PostingNew />} />
+                    <Route path="applicants" element={<PendingScreen title="지원자 목록" />} />
+                    <Route path="applications/:applicationId" element={<PendingScreen title="지원서 상세" />} />
+                </Route>
+
+                <Route path="/a" element={<Guard role="ADMIN"><AdminLayout /></Guard>}>
+                    <Route index element={<OperationsHome />} />
+                    <Route path="companies" element={<Companies />} />
+                    <Route path="reports" element={<Reports />} />
+                    <Route path="applications" element={<PendingScreen title="지원 내역 · 제출본" />} />
+                    <Route path="queue" element={<PendingScreen title="분석 큐" />} />
+                </Route>
+
+                <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+        </BrowserRouter>
+    );
 }

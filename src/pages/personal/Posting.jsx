@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { comparePostingMaterials } from '../../api/analysisApi';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { matchPostingMaterials } from '../../api/analysisApi';
 import { getAnalysis, reqOf } from '../../api/api';
 import { addBookmark, getBookmarks, getPosting, removeBookmark } from '../../api/postingApi';
 import { EvidenceList, VerdictSummary } from '../../components/Evidence';
+import PostingOriginalFile from '../../components/PostingOriginalFile';
 import { ReportButton } from '../../components/Report';
 import {
     CardHead, KindBadge, OrgIcon, PageHead, Rate, VerdictBadge, useLoad, useToast,
 } from '../../components/ui';
 import PostingVersionPicker from './PostingVersionPicker';
 
-// 서버가 반환하는 요건을 종류별로 나눠 표시한다.
+// 서버가 반환한 요건을 종류별로 표시한다.
 const GROUPS = [
     ['REQUIRED', '필수 요건'],
     ['PREFERRED', '우대 요건'],
@@ -20,19 +21,37 @@ const GROUPS = [
 
 export function PostingDetail() {
     const { postingId } = useParams();
+    const [params] = useSearchParams();
+    const openComparison = params.get('compare') === '1';
+
+    const feedbackParams = new URLSearchParams({ postingId: String(id) });
+
+    // 이력서를 한 버전만 골랐을 때 첨삭 화면에서 그 버전을 미리 선택한다.
+    if (selectedResumeVersions.length === 1) {
+        const resume = selectedResumeVersions[0];
+        feedbackParams.set('documentId', String(resume.documentId));
+        feedbackParams.set('versionId', String(resume.versionId));
+    }
 
     // 다른 공고로 이동하면 자료 선택과 비교 결과를 초기화한다.
-    return <PostingDetailContent key={postingId} id={Number(postingId)} />;
+    return (
+        <PostingDetailContent
+            key={`${postingId}:${openComparison}`}
+            id={Number(postingId)}
+            openComparison={openComparison}
+        />
+    );
 }
 
-function PostingDetailContent({ id }) {
+function PostingDetailContent({ id, openComparison }) {
     const [posting, setPosting] = useState(null);
     const [loadError, setLoadError] = useState('');
     const [bookmarked, setBookmarked] = useState(null);
     const [bookmarkError, setBookmarkError] = useState('');
     const [savingBookmark, setSavingBookmark] = useState(false);
-    const [showVersionPicker, setShowVersionPicker] = useState(false);
+    const [showVersionPicker, setShowVersionPicker] = useState(openComparison);
     const [documentVersionIds, setDocumentVersionIds] = useState([]);
+    const [selectedResumeVersions, setSelectedResumeVersions] = useState([]);
     const [comparison, setComparison] = useState(null);
     const [comparisonError, setComparisonError] = useState('');
     const [comparing, setComparing] = useState(false);
@@ -51,7 +70,7 @@ function PostingDetailContent({ id }) {
                 if (active) setLoadError(error.message || '공고를 불러오지 못했어요.');
             });
 
-        // 로그인한 회원의 관심 목록에서 현재 공고를 확인한다.
+        // 로그인한 회원의 관심 공고 목록에서 현재 공고를 확인한다.
         getBookmarks()
             .then(items => {
                 if (active) {
@@ -69,7 +88,7 @@ function PostingDetailContent({ id }) {
         };
     }, [id]);
 
-    // 요청이 성공한 뒤 화면의 관심 공고 상태를 바꾼다.
+    // 서버에서 저장 또는 해제가 성공한 뒤 버튼 상태를 바꾼다.
     async function toggleBookmark() {
         if (bookmarked === null || savingBookmark) return;
 
@@ -91,14 +110,25 @@ function PostingDetailContent({ id }) {
         }
     }
 
-    // 선택한 버전이 바뀌면 이전 선택으로 계산한 결과를 화면에서 지운다.
-    function changeSelectedVersions(nextIds) {
-        setDocumentVersionIds(nextIds);
-        setComparison(null);
-        setComparisonError('');
-    }
+    // 비교에 사용한 버전 중 이력서만 첨삭 화면의 미리 선택에 사용한다.
+function changeSelectedVersions(nextIds, changedVersion) {
+    setDocumentVersionIds(nextIds);
+    setSelectedResumeVersions(current => {
+        const remaining = current.filter(item =>
+            nextIds.includes(item.versionId) && item.versionId !== changedVersion?.versionId,
+        );
 
-    // 현재 공고와 선택한 자료 버전으로 비교를 요청한다.
+        if (changedVersion?.docType === 'RESUME' && changedVersion.checked) {
+            return [...remaining, changedVersion];
+        }
+
+        return remaining;
+    });
+    setComparison(null);
+    setComparisonError('');
+}
+
+    // 현재 공고 ID와 선택한 자료 버전 ID로 매칭을 요청한다.
     async function runComparison(event) {
         event.preventDefault();
         if (comparing || documentVersionIds.length === 0) return;
@@ -108,7 +138,7 @@ function PostingDetailContent({ id }) {
         setComparisonError('');
 
         try {
-            const result = await comparePostingMaterials(id, documentVersionIds);
+            const result = await matchPostingMaterials(id, documentVersionIds);
             setComparison(result);
         } catch (error) {
             setComparisonError(error.message || '자료 비교를 완료하지 못했어요.');
@@ -138,7 +168,7 @@ function PostingDetailContent({ id }) {
         posting.employmentType,
     ].filter(Boolean);
 
-    // 화면에 표시할 공고 조건과 마감 일시를 정리한다.
+    // 등록된 조건과 마감 일시만 상세 제목 아래에 표시한다.
     const deadline = posting.closeAt
         ? `${posting.closeAt.replace('T', ' ').slice(0, 16)} 마감`
         : '';
@@ -172,7 +202,9 @@ function PostingDetailContent({ id }) {
                 >
                     {showVersionPicker ? '자료 선택 닫기' : '내 자료와 비교'}
                 </button>
-                <Link to="/p/cover-letter" className="btn">자기소개서 작성</Link>
+                <Link to={`/p/cover-letter?${feedbackParams.toString()}`} className="btn">
+                    이력서 자기소개 첨삭
+                </Link>
                 <ReportButton targetType="POSTING" targetId={id} label="공고 신고" />
             </div>
 
@@ -181,8 +213,11 @@ function PostingDetailContent({ id }) {
             <div id="posting-version-picker" hidden={!showVersionPicker} style={{ marginBottom: 20 }}>
                 {showVersionPicker && (
                     <>
+                        <p className="small muted">
+                            추출이 완료된 자료만 선택할 수 있어요. <Link to="/p/documents">내 자료 관리</Link>
+                        </p>
                         <form onSubmit={runComparison}>
-                            {/* 비교 중에는 요청에 사용한 버전 선택을 유지한다. */}
+                            {/* 매칭 요청이 진행되는 동안 자료 선택을 고정한다. */}
                             <fieldset
                                 disabled={comparing}
                                 aria-label="비교할 자료 버전 선택"
@@ -198,12 +233,12 @@ function PostingDetailContent({ id }) {
                                     disabled={comparing || documentVersionIds.length === 0}
                                     style={{ marginTop: 12 }}
                                 >
-                                    {comparing ? '비교 중…' : '비교 시작'}
+                                    {comparing ? '매칭률 계산 중…' : '매칭률 계산'}
                                 </button>
                             </fieldset>
                         </form>
 
-                        {comparing && <p role="status">공고 요건과 관련된 문단을 찾고 있어요.</p>}
+                        {comparing && <p role="status">선택한 자료가 공고 요건을 얼마나 충족하는지 확인하고 있어요.</p>}
                         {comparisonError && <p role="alert">{comparisonError}</p>}
                         {comparison && <MaterialComparisonResults comparison={comparison} />}
                     </>
@@ -212,6 +247,17 @@ function PostingDetailContent({ id }) {
 
             <div className="split">
                 <div className="col">
+                    <div className="card">
+                        <CardHead title="공고 원문" />
+                        {posting.hasOriginalFile ? (
+                            <PostingOriginalFile postingId={id} fileName={posting.originalFileName} />
+                        ) : (
+                            <div className="quote" style={{ lineHeight: 1.9, whiteSpace: 'pre-wrap' }}>
+                                {posting.description || '등록된 공고 본문이 없어요.'}
+                            </div>
+                        )}
+                    </div>
+
                     <div className="card">
                         <CardHead title="공고 요건" />
                         {requirements.length === 0 && (
@@ -236,13 +282,6 @@ function PostingDetailContent({ id }) {
                             );
                         })}
                     </div>
-
-                    <div className="card">
-                        <CardHead title="공고 원문" />
-                        <div className="quote" style={{ lineHeight: 1.9, whiteSpace: 'pre-wrap' }}>
-                            {posting.description || '등록된 공고 본문이 없어요.'}
-                        </div>
-                    </div>
                 </div>
 
                 {posting.keywords && (
@@ -259,56 +298,51 @@ function PostingDetailContent({ id }) {
 }
 
 function MaterialComparisonResults({ comparison }) {
-    // 후보 문단의 버전 ID를 자료 제목과 버전 번호로 표시한다.
+    // 근거에 연결된 자료 이름과 버전 번호를 찾는다.
     const versions = new Map(
         comparison.selectedVersions.map(version => [version.versionId, version]),
     );
 
     return (
         <section className="card" style={{ marginTop: 16 }}>
-            <CardHead title="요건별 비교 결과" sub={`공고 v${comparison.postingVersion} 기준`} />
+            <CardHead title="공고 매칭 결과" sub={`공고 v${comparison.postingVersion} 기준`} />
+            <div className="row" style={{ gap: 12, marginBottom: 16 }}>
+                <Rate value={comparison.matchRate} />
+                <span>충족 {comparison.matchedCount}개 / 평가 {comparison.evaluatedCount}개</span>
+            </div>
 
-            {comparison.results.map(result => (
-                <section key={result.requirementId} style={{ marginBottom: 16 }}>
-                    <h3 className="row" style={{ gap: 8 }}>
-                        <KindBadge kind={result.kind} />
-                        <span>{result.content}</span>
-                    </h3>
+            {comparison.results.map(result => {
+                const version = versions.get(result.versionId);
 
-                    {result.candidates.length === 0 && (
-                        <p className="small muted">선택한 자료에서 검색된 문단이 없어요.</p>
-                    )}
+                return (
+                    <section key={result.requirementId} style={{ marginBottom: 16 }}>
+                        <h3 className="row" style={{ gap: 8 }}>
+                            <KindBadge kind={result.kind} />
+                            <span>{result.content}</span>
+                            <VerdictBadge v={result.verdict} />
+                        </h3>
 
-                    {result.candidates.map(candidate => {
-                        const version = versions.get(candidate.versionId);
-                        const source = version
-                            ? `${version.title} · v${version.versionNo}`
-                            : `자료 버전 #${candidate.versionId}`;
-
-                        return (
-                            <div
-                                key={`${candidate.versionId}-${candidate.chunkIndex}`}
-                                className="quote"
-                                style={{ marginTop: 8 }}
-                            >
-                                <div className="small muted">
-                                    {source}
-                                    {version?.fileName && ` · ${version.fileName}`}
-                                    {` · 청크 ${candidate.chunkIndex + 1}`}
-                                    {typeof candidate.similarity === 'number'
-                                        && ` · 유사도 ${candidate.similarity.toFixed(3)}`}
-                                </div>
-                                <div style={{ whiteSpace: 'pre-wrap' }}>{candidate.content}</div>
+                        {result.quote ? (
+                            <div className="quote">
+                                {version && (
+                                    <div className="small muted">
+                                        {version.title} · v{version.versionNo}
+                                        {version.fileName && ' · ' + version.fileName}
+                                    </div>
+                                )}
+                                <div style={{ whiteSpace: 'pre-wrap' }}>{result.quote}</div>
                             </div>
-                        );
-                    })}
-                </section>
-            ))}
+                        ) : (
+                            <p className="small muted">선택한 자료에서 확인된 근거가 없어요.</p>
+                        )}
+                    </section>
+                );
+            })}
         </section>
     );
 }
 
-// 저장된 분석 결과의 요건별 근거를 표시한다.
+// 기존 요건별 근거 화면에서 사용하는 컴포넌트다.
 export function EvidencePage() {
     const id = Number(useParams().analysisId);
     const [a] = useLoad(() => getAnalysis(id), [id]);
@@ -351,7 +385,7 @@ export function EvidencePage() {
     );
 }
 
-// 수정 전후 분석에서 판정이 달라진 요건과 남은 요건을 표시한다.
+// 기존 수정 전후 비교 화면에서 사용하는 컴포넌트다.
 export function Compare() {
     const [b] = useLoad(() => getAnalysis(100));
     const [a] = useLoad(() => getAnalysis(101));

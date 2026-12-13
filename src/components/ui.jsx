@@ -2,150 +2,318 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { KIND, VERDICT, getMe, kindClass, logout, rateClass } from '../api/api';
 import { ROLE_KEY, getAccessToken, getLoginUser, setLoginUser } from '../api/http';
-/** 로그인한 회원 이름 (회원 정보가 없으면 fallback) */
-export const loginName = (fallback) => getLoginUser()?.name || fallback;
-/** 로그인한 기업 담당자의 회사 이름 (없으면 fallback) */
-export const loginCompanyName = (fallback) => {
-    const u = getLoginUser();
-    return u ? u.company?.name : fallback;
-};
 import logoNavy from '../assets/logo.svg';
 import logoWhite from '../assets/logo-white.svg';
+
+export const loginName = fallback => getLoginUser()?.name || fallback;
+export const loginCompanyName = fallback => getLoginUser()?.company?.name || fallback;
+
 export const getRole = () => localStorage.getItem(ROLE_KEY);
-export const setRole = (r) => localStorage.setItem(ROLE_KEY, r);
-/** 역할별 첫 화면 */
+export const setRole = role => localStorage.setItem(ROLE_KEY, role);
 export const HOME_BY_ROLE = { PERSONAL: '/p', COMPANY: '/c', ADMIN: '/a' };
-// 피그마 'PROOF 로고' 이미지. 어두운 배경에서는 white
-export function Logo({ tag, white }) {
-    return <span className="logo"><img src={white ? logoWhite : logoNavy} alt="PROOF"/>{tag && <span className="tag">{tag}</span>}</span>;
-}
-function Footer() {
-    return (<footer className="footer"><div className="container">
-      <Logo />
-      <div>프루프 · 이력서 · 포트폴리오 · GitHub를 경험 공간에 모아 공고를 추천하고, 선택한 공고에 맞춰 자기소개서를 첨삭해요.</div>
-      <div>정규 프로젝트 2 · 짱짱2조 · 시연용 데이터</div>
-    </div></footer>);
-}
-// 로그아웃: 서버 로그아웃 → 로그인 화면
-function useSignOut() {
-    const nav = useNavigate();
-    return async () => {
-        await logout();
-        nav('/login');
-    };
-}
-function SignOutButton() {
-    const signOut = useSignOut();
-    return <button className="btn" style={{ padding: '6px 12px', fontSize: 12 }} onClick={signOut}>로그아웃</button>;
-}
-const PERSONAL_NAV = [['/p/recommend', '공고 추천'], ['/p/space', '경험 공간'], ['/p/cover-letter', '자소서 첨삭'], ['/p/documents', '내 자료'], ['/p/applications', '지원 내역']];
-const COMPANY_NAV = [['/c', '채용 홈'], ['/c/postings/new', '공고 등록'], ['/c/applicants', '지원자']];
-export function PersonalLayout() {
-    return (<div className="shell">
-      <header className="header"><div className="container">
-        <NavLink to="/p"><Logo /></NavLink>
-        <nav className="nav">{PERSONAL_NAV.map(([to, l]) => <NavLink key={to} to={to}>{l}</NavLink>)}</nav>
-        <div className="right">
-          <input className="search" placeholder="⌕ 기업, 직무, 기술 검색"/>
-          <span className="avatar">{loginName('김서윤').charAt(0)}</span><b>{loginName('김서윤')}</b>
-          <SignOutButton />
-        </div>
-      </div></header>
-      <main className="main"><div className="container"><Outlet /></div></main>
-      <Footer />
-    </div>);
-}
-// 기업 상단: 회사 이름 · 담당자 이름 (회사 이름이 없으면 담당자 이름만)
-function CompanyWho() {
-    const company = loginCompanyName('모노랩스');
-    const name = loginName('정하린');
-    const label = company ? `${company} · ${name}` : name;
-    return <><span className="avatar">{label.charAt(0)}</span><b>{label}</b></>;
-}
-// 기업 승인 상태 안내 — 로그인한 기업 담당자의 회사가 승인 대기 · 반려면 상단에 띄운다.
-// 화면이 처음 뜰 때 내 정보를 다시 받아 승인 상태를 최신으로 맞춘다 (관리자가 그 사이 승인했을 수 있음)
-function ApprovalBanner() {
-    const [company, setCompany] = useState(() => getLoginUser()?.company ?? null);
-    useEffect(() => {
-        if (!getAccessToken()) {
-            return;
-        }
-        let alive = true;
-        getMe().then(me => {
-            if (!alive) {
-                return;
-            }
-            const user = getLoginUser();
-            if (user) {
-                setLoginUser({ ...user, name: me.name, company: me.company });
-            }
-            setCompany(me.company);
-        }).catch(() => {});
-        return () => { alive = false; };
-    }, []);
-    if (!company || company.approvalStatus === 'APPROVED') {
-        return null;
-    }
-    return company.approvalStatus === 'REJECTED'
-        ? (<div className="info" style={{ marginBottom: 18 }}><span className="i">!</span><div><b>기업 가입이 반려됐어요</b>사유: {company.reviewNote || '(사유 없음)'} — 내용을 고쳐 다시 신청해 주세요.</div></div>)
-        : (<div className="info" style={{ marginBottom: 18 }}><span className="i">⏳</span><div><b>관리자 승인을 기다리고 있어요</b>승인 후 공고 등록 · 지원자 확인 같은 기업 기능을 이용할 수 있어요.</div></div>);
-}
-export function CompanyLayout() {
-    return (<div className="shell">
-      <header className="header"><div className="container">
-        <NavLink to="/c"><Logo tag="기업"/></NavLink>
-        <nav className="nav">{COMPANY_NAV.map(([to, l]) => <NavLink key={to} to={to} end={to === '/c'}>{l}</NavLink>)}</nav>
-        <div className="right"><CompanyWho /><SignOutButton /></div>
-      </div></header>
-      <main className="main"><div className="container"><ApprovalBanner /><Outlet /></div></main>
-      <Footer />
-    </div>);
-}
+
+const PERSONAL_NAV = [
+    ['/p/recommend', '공고 추천'],
+    ['/p/space', '경험 공간'],
+    ['/p/cover-letter', '자소서 첨삭'],
+    ['/p/documents', '내 자료'],
+    ['/p/applications', '지원 내역'],
+];
+
+const COMPANY_NAV = [
+    ['/c', '채용 홈'],
+    ['/c/postings/new', '공고 등록'],
+    ['/c/applicants', '지원자'],
+];
+
 const ADMIN_NAV = [
     ['운영', [['/a', '대시보드'], ['/a/applications', '지원 내역 · 제출본']]],
     ['관리', [['/a/companies', '기업 가입 승인'], ['/a/reports', '신고 처리']]],
     ['시스템', [['/a/queue', '분석 큐 · 재시도']]],
 ];
+
+export function Logo({ tag, white }) {
+    return (
+        <span className="logo">
+            <img src={white ? logoWhite : logoNavy} alt="PROOF" />
+            {tag && <span className="tag">{tag}</span>}
+        </span>
+    );
+}
+
+function Footer() {
+    return (
+        <footer className="footer">
+            <div className="container">
+                <Logo />
+                <div>프루프 · 채용공고 추천과 자기소개서 첨삭</div>
+                <div>정규 프로젝트 2 · 짱짱2조</div>
+            </div>
+        </footer>
+    );
+}
+
+// 서버 로그아웃을 마치면 로그인 화면으로 이동한다.
+function useSignOut() {
+    const navigate = useNavigate();
+
+    return async () => {
+        await logout();
+        navigate('/login');
+    };
+}
+
+function SignOutButton() {
+    const signOut = useSignOut();
+
+    return (
+        <button
+            className="btn"
+            type="button"
+            style={{ padding: '6px 12px', fontSize: 12 }}
+            onClick={signOut}
+        >
+            로그아웃
+        </button>
+    );
+}
+
+export function PersonalLayout() {
+    const memberName = loginName('회원');
+
+    return (
+        <div className="shell personal-shell">
+            <header className="personal-header">
+                <div className="personal-header-inner">
+                    <NavLink className="personal-brand" to="/p" aria-label="PROOF 홈">
+                        <Logo />
+                    </NavLink>
+
+                    <nav className="personal-navigation" aria-label="개인 회원 메뉴">
+                        <NavLink to="/p" end>홈</NavLink>
+                        {PERSONAL_NAV.map(([to, label]) => (
+                            <NavLink key={to} to={to}>{label}</NavLink>
+                        ))}
+                    </nav>
+
+                    <div className="personal-account">
+                        <span className="avatar" aria-hidden="true">{memberName.charAt(0)}</span>
+                        <b>{memberName}</b>
+                        <SignOutButton />
+                    </div>
+                </div>
+            </header>
+
+            <main className="main">
+                <div className="container"><Outlet /></div>
+            </main>
+            <Footer />
+        </div>
+    );
+}
+
+function CompanyWho() {
+    const company = loginCompanyName(null);
+    const name = loginName('기업 담당자');
+    const label = company ? `${company} · ${name}` : name;
+
+    return (
+        <>
+            <span className="avatar" aria-hidden="true">{label.charAt(0)}</span>
+            <b>{label}</b>
+        </>
+    );
+}
+
+// 기업 화면을 열면 서버에서 현재 승인 상태를 다시 확인한다.
+function ApprovalBanner() {
+    const [company, setCompany] = useState(() => getLoginUser()?.company ?? null);
+
+    useEffect(() => {
+        if (!getAccessToken()) return;
+
+        let active = true;
+
+        getMe()
+            .then(me => {
+                if (!active) return;
+
+                const user = getLoginUser();
+                if (user) {
+                    setLoginUser({ ...user, name: me.name, company: me.company });
+                }
+                setCompany(me.company);
+            })
+            .catch(() => {
+                // 재조회에 실패하면 로그인할 때 받은 승인 정보를 유지한다.
+            });
+
+        return () => {
+            active = false;
+        };
+    }, []);
+
+    if (!company || company.approvalStatus === 'APPROVED') return null;
+
+    if (company.approvalStatus === 'REJECTED') {
+        return (
+            <div className="info" style={{ marginBottom: 18 }}>
+                <span className="i">!</span>
+                <div>
+                    <b>기업 가입이 반려됐어요</b>
+                    <div>사유 {company.reviewNote || '(사유 없음)'}</div>
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <div className="info" style={{ marginBottom: 18 }}>
+            <span className="i">⏳</span>
+            <div>
+                <b>관리자 승인을 기다리고 있어요</b>
+                승인 후 공고를 등록할 수 있어요.
+            </div>
+        </div>
+    );
+}
+
+export function CompanyLayout() {
+    return (
+        <div className="shell">
+            <header className="header">
+                <div className="container">
+                    <NavLink to="/c"><Logo tag="기업" /></NavLink>
+                    <nav className="nav" aria-label="기업 메뉴">
+                        {COMPANY_NAV.map(([to, label]) => (
+                            <NavLink key={to} to={to} end={to === '/c'}>{label}</NavLink>
+                        ))}
+                    </nav>
+                    <div className="right"><CompanyWho /><SignOutButton /></div>
+                </div>
+            </header>
+
+            <main className="main">
+                <div className="container"><ApprovalBanner /><Outlet /></div>
+            </main>
+            <Footer />
+        </div>
+    );
+}
+
 export function AdminLayout() {
     const signOut = useSignOut();
-    return (<div className="admin">
-      <aside className="sidebar">
-        <div className="row"><Logo white/><div><b style={{ color: '#fff' }}>Admin</b><div className="sub">운영 콘솔</div></div></div>
-        {ADMIN_NAV.map(([sec, items]) => (<div key={sec}><div className="sec">{sec}</div>
-            {items.map(([to, l]) => <NavLink key={to} to={to} end={to === '/a'}>▢ {l}</NavLink>)}</div>))}
-        <div className="bottom"><a href="#" onClick={e => { e.preventDefault(); signOut(); }}>⇄ 로그아웃</a></div>
-      </aside>
-      <div className="admin-main">
-        <div className="admin-top">관리자 / <b>운영 콘솔</b><div className="right"><input className="search" placeholder="지원자 · 기업 검색"/>운영팀 · {loginName('박관리')}</div></div>
-        <div className="admin-body"><Outlet /></div>
-      </div>
-    </div>);
+
+    return (
+        <div className="admin">
+            <aside className="sidebar">
+                <div className="row">
+                    <Logo white />
+                    <div>
+                        <b style={{ color: '#fff' }}>Admin</b>
+                        <div className="sub">운영 콘솔</div>
+                    </div>
+                </div>
+
+                {ADMIN_NAV.map(([section, items]) => (
+                    <div key={section}>
+                        <div className="sec">{section}</div>
+                        {items.map(([to, label]) => (
+                            <NavLink key={to} to={to} end={to === '/a'}>▢ {label}</NavLink>
+                        ))}
+                    </div>
+                ))}
+
+                <div className="bottom">
+                    <a href="/login" onClick={event => { event.preventDefault(); signOut(); }}>
+                        ⇄ 로그아웃
+                    </a>
+                </div>
+            </aside>
+
+            <div className="admin-main">
+                <div className="admin-top">
+                    관리자 / <b>운영 콘솔</b>
+                    <div className="right">{loginName('관리자')}</div>
+                </div>
+                <div className="admin-body"><Outlet /></div>
+            </div>
+        </div>
+    );
 }
-// ---------------------------------------------------------------- 작은 요소
+
+// 페이지와 카드에서 반복 사용하는 제목 영역이다.
 export function PageHead({ title, desc, children }) {
-    return <div className="page-head"><div><h1>{title}</h1>{desc && <p>{desc}</p>}</div>{children && <div className="actions">{children}</div>}</div>;
+    return (
+        <div className="page-head">
+            <div>
+                <h1>{title}</h1>
+                {desc && <p>{desc}</p>}
+            </div>
+            {children && <div className="actions">{children}</div>}
+        </div>
+    );
 }
+
 export function CardHead({ title, sub, right }) {
-    return <div className="card-head"><div><h3>{title}</h3>{sub && <div className="sub">{sub}</div>}</div>{right}</div>;
+    return (
+        <div className="card-head">
+            <div>
+                <h3>{title}</h3>
+                {sub && <div className="sub">{sub}</div>}
+            </div>
+            {right}
+        </div>
+    );
 }
-export const KindBadge = ({ kind }) => <span className={`badge ${kindClass(kind)}`}>{KIND[kind]}</span>;
-export const VerdictBadge = ({ v }) => <span className={`badge ${VERDICT[v][1]}`}>{VERDICT[v][0]}</span>;
+
+export function KindBadge({ kind }) {
+    return <span className={`badge ${kindClass(kind)}`}>{KIND[kind] ?? kind}</span>;
+}
+
+export function VerdictBadge({ v }) {
+    const [label, className] = VERDICT[v] ?? [v || '판정 대기', 'b-gray'];
+    return <span className={`badge ${className}`}>{label}</span>;
+}
+
 export function Rate({ value, size = 'big' }) {
-    return <span className={`rate ${size} ${rateClass(value)}`}>{value == null ? '산정 대기' : `${Math.round(value)}%`}</span>;
+    return (
+        <span className={`rate ${size} ${rateClass(value)}`}>
+            {value == null ? '산정 대기' : `${Math.round(value)}%`}
+        </span>
+    );
 }
+
 export function OrgIcon({ name, color }) {
     return <span className="logo-sq" style={{ background: color }}>{name[0]}</span>;
 }
+
 export function useToast() {
-    const [msg, setMsg] = useState(null);
-    useEffect(() => { if (!msg)
-        return; const t = setTimeout(() => setMsg(null), 2200); return () => clearTimeout(t); }, [msg]);
-    return [msg ? <div className="toast">{msg}</div> : null, setMsg];
+    const [message, setMessage] = useState(null);
+
+    useEffect(() => {
+        if (!message) return;
+        const timer = setTimeout(() => setMessage(null), 2200);
+        return () => clearTimeout(timer);
+    }, [message]);
+
+    return [message ? <div className="toast">{message}</div> : null, setMessage];
 }
-/** 비동기 데이터 로드 (API 호출 1개) */
+
+// 조회 결과와 다시 불러오는 함수를 반환한다.
 export function useLoad(fn, deps = []) {
     const [data, setData] = useState(null);
     const [tick, setTick] = useState(0);
-    useEffect(() => { let alive = true; fn().then(d => alive && setData(d)); return () => { alive = false; }; }, [...deps, tick]); // eslint-disable-line
-    return [data, () => setTick(t => t + 1)];
+
+    useEffect(() => {
+        let active = true;
+        fn().then(result => {
+            if (active) setData(result);
+        });
+        return () => {
+            active = false;
+        };
+    }, [...deps, tick]); // eslint-disable-line
+
+    return [data, () => setTick(current => current + 1)];
 }

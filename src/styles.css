@@ -1,14 +1,14 @@
-/* 색·글꼴은 피그마 '11.27 12시 57분경' 페이지 값 */
+/* PROOF 공통 색상과 글꼴 */
 :root {
-  --navy: #0f3a5c;       /* 제목·로고 */
+  --navy: #0f3a5c;
   --navy-dark: #0f3a5c;
-  --blue: #0a84c8;       /* 주요 버튼·강조·링크 */
+  --blue: #0a84c8;
   --blue-dark: #0873b0;
-  --blue-weak: #e3f1fb;  /* 선택된 칩 배경 */
-  --blue-line: #b9dcf3;  /* 선택된 칩 테두리 */
-  --ink: #1b2a38;        /* 본문 */
-  --ink-2: #6b7886;      /* 보조 글 */
-  --ink-3: #9aa6b2;      /* 흐린 글·placeholder */
+  --blue-weak: #e3f1fb;
+  --blue-line: #b9dcf3;
+  --ink: #1b2a38;
+  --ink-2: #6b7886;
+  --ink-3: #9aa6b2;
   --line: #e2e8ef;
   --bg: #f7f9fb;
   --card: #ffffff;
@@ -28,6 +28,7 @@
   font-size: 14px;
   line-height: 1.5;
 }
+
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 1100px; }
 a { color: inherit; text-decoration: none; }
@@ -35,7 +36,7 @@ button { font: inherit; cursor: pointer; }
 input, textarea, select { font: inherit; color: inherit; }
 h1, h2, h3, h4 { margin: 0; }
 
-/* ---------- 레이아웃 ---------- */
+/* 공통 레이아웃 */
 .shell { min-height: 100vh; display: flex; flex-direction: column; }
 .container { width: 1200px; margin: 0 auto; }
 .main { flex: 1; padding: 40px 0 64px; }
@@ -54,7 +55,7 @@ h1, h2, h3, h4 { margin: 0; }
 .footer .logo { margin-bottom: 6px; }
 .footer .logo img { height: 20px; }
 
-/* 관리자 */
+/* 관리자 콘솔 */
 .admin { display: flex; min-height: 100vh; }
 .sidebar { width: 236px; background: #0f1e2e; color: #a9b8c8; padding: 24px 14px; display: flex; flex-direction: column; }
 .sidebar .logo img { height: 22px; }
@@ -69,7 +70,7 @@ h1, h2, h3, h4 { margin: 0; }
 .admin-top .right { margin-left: auto; display: flex; gap: 14px; align-items: center; color: var(--ink); font-weight: 700; }
 .admin-body { padding: 26px 28px 60px; }
 
-/* ---------- 공통 요소 ---------- */
+/* 공통 화면 요소 */
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 26px; gap: 20px; }
 .page-head h1 { font-size: 22px; color: var(--navy); }
 .page-head p { margin: 6px 0 0; color: var(--ink-2); font-size: 13px; }
@@ -160,12 +161,12 @@ textarea.input { min-height: 140px; resize: vertical; }
 
 .hero { background: var(--navy); color: #fff; border-radius: 16px; padding: 34px 36px; display: flex; align-items: center; gap: 30px; }
 .hero .eyebrow { color: #fff; opacity: .75; }
-.hero h2 { font-size: 26px; line-height: 1.5; margin: 8px 0 8px; }
+.hero h2 { font-size: 26px; line-height: 1.5; margin: 8px 0; }
 .hero p { opacity: .8; margin: 0 0 18px; font-size: 13px; }
 .hero .btn { border: none; }
 .hero .score { margin-left: auto; background: #fff; color: var(--ink); border-radius: 14px; padding: 18px 28px; text-align: center; min-width: 170px; }
 
-/* 첨삭 */
+/* 자소서 첨삭 */
 .letter { border: 1px solid var(--line); border-radius: 8px; padding: 18px 20px; font-size: 14px; line-height: 1.8; }
 .letter p { margin: 0 0 10px; }
 .del { background: var(--red-weak); color: var(--red); text-decoration: line-through; display: block; padding: 6px 10px; border-radius: 4px; margin: 6px 0; }
@@ -177,7 +178,7 @@ textarea.input { min-height: 140px; resize: vertical; }
 .reason.TALENT { background: var(--blue-weak); }
 .reason.MISSING { background: var(--red-weak); }
 
-/* 마인드맵 */
+/* 경험 공간 */
 .mindmap { position: relative; height: 620px; background-image: radial-gradient(var(--line) 1px, transparent 1px); background-size: 22px 22px; border-radius: var(--radius); border: 1px solid var(--line); background-color: #fff; overflow: hidden; }
 .mindmap svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .node { position: absolute; transform: translate(-50%, -50%); background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; font-size: 13px; font-weight: 700; min-width: 180px; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
@@ -188,11 +189,231 @@ textarea.input { min-height: 140px; resize: vertical; }
 .node.add { color: var(--blue); border-style: dashed; }
 .node:hover { border-color: var(--blue); }
 
-/* 로그인 · 회원가입 배경 */
+/* 로그인과 회원가입 */
 .role-page { min-height: 100vh; display: grid; place-items: center; background: linear-gradient(160deg, #0f3a5c, #0f1e2e); }
-
 .toast { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 12px 22px; border-radius: 8px; font-size: 13px; z-index: 99; }
 .empty { text-align: center; padding: 40px 0; color: var(--ink-3); }
-
-/* 피그마의 영문 라벨(STEP 1, PROOF · ...)은 IBM Plex Mono */
 .mono, .eyebrow { font-family: var(--mono); font-weight: 500; font-size: 11px; letter-spacing: .08em; line-height: 1.3; color: var(--blue); }
+
+/* 개인 화면은 창 너비에 맞춰 콘텐츠를 배치한다. */
+body:has(.personal-shell) {
+  min-width: 0;
+}
+
+.personal-shell {
+  background: var(--bg);
+}
+
+.personal-shell .container {
+  width: min(1200px, calc(100% - 32px));
+}
+
+.personal-shell .split > .col:only-child {
+  grid-column: 1 / -1;
+}
+
+.personal-header {
+  padding: 18px clamp(16px, 4vw, 64px) 0;
+}
+
+.personal-header-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  max-width: 1440px;
+  margin-inline: auto;
+}
+
+.personal-brand,
+.personal-navigation,
+.personal-account {
+  display: flex;
+  align-items: center;
+  min-height: 50px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+}
+
+.personal-brand {
+  justify-self: start;
+  padding-inline: 18px;
+}
+
+.personal-navigation {
+  gap: 4px;
+  overflow-x: auto;
+}
+
+.personal-navigation a {
+  padding: 9px 13px;
+  border-radius: 999px;
+  color: var(--navy);
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.personal-navigation a:hover {
+  background: var(--bg);
+}
+
+.personal-navigation a.active {
+  background: var(--navy);
+  color: #fff;
+}
+
+.personal-account {
+  justify-self: end;
+  gap: 8px;
+  max-width: 100%;
+  padding-inline: 8px;
+}
+
+.personal-account b {
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.personal-account .btn {
+  flex: 0 0 auto;
+}
+
+.personal-shell .main {
+  padding-top: clamp(26px, 5vw, 54px);
+}
+
+/* 개인 홈에서 공고 추천과 주요 기능을 카드로 배치한다. */
+.dashboard-intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+.dashboard-intro h1 {
+  margin: 0;
+  color: var(--navy);
+  font-size: clamp(26px, 3.5vw, 43px);
+  line-height: 1.15;
+}
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
+  gap: 18px;
+}
+
+.dashboard-feature,
+.dashboard-grid > .card {
+  min-width: 0;
+  border-radius: 24px;
+}
+
+.dashboard-feature {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: 230px;
+  padding: clamp(22px, 4vw, 44px);
+  background: linear-gradient(135deg, var(--navy) 0%, var(--blue) 170%);
+  color: #fff;
+}
+
+.dashboard-feature h2 {
+  margin: 0;
+  color: inherit;
+  font-size: clamp(23px, 3vw, 34px);
+  line-height: 1.2;
+}
+
+.dashboard-feature p {
+  max-width: 34ch;
+  margin: 12px 0 20px;
+  color: #fff;
+  line-height: 1.65;
+}
+
+.dashboard-feature .dashboard-feature-action {
+  border-color: #fff;
+  background: #fff;
+  color: var(--navy);
+}
+
+.dashboard-tools {
+  align-self: stretch;
+}
+
+.dashboard-tool {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+  color: var(--navy);
+}
+
+.dashboard-tool small {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink-2);
+}
+
+.dashboard-postings {
+  grid-column: 1 / -1;
+}
+
+.dashboard-postings .list-row {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 1050px) {
+  .personal-header-inner {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .personal-navigation {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: start;
+    max-width: 100%;
+  }
+
+  .personal-shell .split,
+  .personal-shell .split.left {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 680px) {
+  .dashboard-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .personal-header-inner {
+    column-gap: 8px;
+  }
+
+  .personal-account b {
+    display: none;
+  }
+
+  .personal-shell .page-head {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .personal-shell .row,
+  .personal-shell .list-row,
+  .personal-shell .actions {
+    flex-wrap: wrap;
+  }
+}

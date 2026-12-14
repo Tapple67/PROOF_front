@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
-import { restoreSession } from './api/api';
+import { SOCIAL_CALLBACK_PATH, restoreSession } from './api/api';
 import { getAccessToken } from './api/http';
 import {
     AdminLayout, CompanyLayout, HOME_BY_ROLE, PageHead, PersonalLayout, getRole,
@@ -29,6 +29,12 @@ function Guard({ role, children }) {
 function Start() {
     const home = getAccessToken() && HOME_BY_ROLE[getRole()];
     return <Navigate to={home || '/login'} replace />;
+}
+
+// 소셜 로그인에서 돌아온 화면 — 여기 오기 전에 restoreSession이 쿠키로 로그인을 끝내 둔다
+function SocialCallback() {
+    const home = getAccessToken() && HOME_BY_ROLE[getRole()];
+    return <Navigate to={home || '/login?error=SOCIAL_LOGIN_FAILED'} replace />;
 }
 
 // 샘플 데이터 화면의 경로에는 연동 상태를 표시한다.
@@ -60,6 +66,7 @@ export default function App() {
             <Routes>
                 <Route path="/" element={<Start />} />
                 <Route path="/login" element={<Login />} />
+                <Route path={SOCIAL_CALLBACK_PATH} element={<SocialCallback />} />
                 <Route path="/signup" element={<Signup />} />
                 <Route path="/c/signup" element={<CompanySignup />} />
 

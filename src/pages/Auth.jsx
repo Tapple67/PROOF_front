@@ -1,10 +1,25 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { login, logout, signUp } from '../api/api';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { GOOGLE_LOGIN_URL, login, logout, signUp } from '../api/api';
 import { HOME_BY_ROLE, Logo, setRole } from '../components/ui';
+// 소셜 로그인에 실패하면 백엔드가 /login?error=코드 로 돌려보낸다
+const SOCIAL_ERROR = {
+    EMAIL_DUPLICATED: '이미 가입된 이메일이에요. 이메일과 비밀번호로 로그인해 주세요.',
+    SOCIAL_EMAIL_REQUIRED: '확인된 이메일이 없어 가입할 수 없어요. 이메일 제공에 동의했는지 확인해 주세요.',
+    SOCIAL_LOGIN_FAILED: '소셜 로그인에 실패했어요. 다시 시도해 주세요.',
+};
+function GoogleLogo() {
+    return (<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+    </svg>);
+}
 // P01 · 로그인 — 실제 백엔드로 보내고, 역할에 맞는 화면으로 이동
 export function Login() {
     const nav = useNavigate();
+    const [params] = useSearchParams();
     const [email, setEmail] = useState('');
     const [pw, setPw] = useState('');
     const [error, setError] = useState(null);
@@ -29,6 +44,7 @@ export function Login() {
         }
     };
     const fieldError = (k) => error?.details?.find(d => d.field === k)?.reason;
+    const message = error ? error.message : SOCIAL_ERROR[params.get('error')];
     if (pendingCompany) {
         const rejected = pendingCompany.approvalStatus === 'REJECTED';
         return (<div className="role-page"><div className="card" style={{ width: 420, padding: 36, textAlign: 'center' }}>
@@ -47,8 +63,10 @@ export function Login() {
         {fieldError('email') && <p className="small" style={{ color: 'var(--red)', marginTop: 4 }}>{fieldError('email')}</p>}</div>
       <div className="field"><label>비밀번호</label><input className="input" type="password" name="password" value={pw} onChange={e => setPw(e.target.value)}/>
         {fieldError('password') && <p className="small" style={{ color: 'var(--red)', marginTop: 4 }}>{fieldError('password')}</p>}</div>
-      {error && <p role="alert" className="small" style={{ color: 'var(--red)', marginBottom: 12 }}>{error.message}</p>}
+      {message && <p role="alert" className="small" style={{ color: 'var(--red)', marginBottom: 12 }}>{message}</p>}
       <button className="btn primary block" disabled={sending}>{sending ? '로그인 중…' : '로그인'}</button>
+      {/* 화면 안에서 요청하는 게 아니라 브라우저가 구글로 이동해야 해서 Link · fetch가 아닌 a를 쓴다 */}
+      <a className="btn block" href={GOOGLE_LOGIN_URL} style={{ marginTop: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}><GoogleLogo />Google로 로그인</a>
       <div className="row small" style={{ marginTop: 14, justifyContent: 'center' }}>
         <Link to="/signup" className="muted">회원가입</Link><span className="muted">·</span><Link to="/c/signup" className="muted">기업 회원가입</Link>
       </div>

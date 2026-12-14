@@ -44,12 +44,18 @@ export const logout = async () => {
     }
 };
 
+// 소셜 로그인 — 시작 주소(백엔드가 구글로 보냄)와, 끝난 뒤 백엔드가 돌려보내는 화면 주소
+export const GOOGLE_LOGIN_URL = '/api/v1/auth/oauth2/authorize/google';
+export const SOCIAL_CALLBACK_PATH = '/social/callback';
+
 /**
  * 로그인 복원 — 새로고침 · 새 탭에서 Access Token이 없으면 Refresh Token 쿠키로 재발급받고 내 정보를 다시 받는다.
  * 로그인한 적이 없으면 아무것도 하지 않는다. 복원하면 true
+ * 소셜 로그인에서 막 돌아왔으면 로그인한 적이 없어도 쿠키가 있으므로 항상 시도한다.
  */
 export const restoreSession = async () => {
-    if (getAccessToken() || !hasSession()) {
+    const fromSocialLogin = window.location.pathname === SOCIAL_CALLBACK_PATH;
+    if (!fromSocialLogin && (getAccessToken() || !hasSession())) {
         return Boolean(getAccessToken());
     }
     try {

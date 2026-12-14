@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { matchPostingMaterials } from '../../api/analysisApi';
 import { getAnalysis, reqOf } from '../../api/api';
 import { addBookmark, getBookmarks, getPosting, removeBookmark } from '../../api/postingApi';
@@ -23,6 +23,8 @@ export function PostingDetail() {
     const { postingId } = useParams();
     const [params] = useSearchParams();
     const openComparison = params.get('compare') === '1';
+    const { state } = useLocation();
+    const initialVersionIds = openComparison ? state?.versionIds : undefined;
 
     // 다른 공고로 이동하면 자료 선택과 비교 결과를 초기화한다.
     return (
@@ -30,22 +32,25 @@ export function PostingDetail() {
             key={`${postingId}:${openComparison}`}
             id={Number(postingId)}
             openComparison={openComparison}
+            initialVersionIds={initialVersionIds}
         />
     );
 }
 
-function PostingDetailContent({ id, openComparison }) {
+function PostingDetailContent({ id, openComparison, initialVersionIds }) {
     const [posting, setPosting] = useState(null);
     const [loadError, setLoadError] = useState('');
     const [bookmarked, setBookmarked] = useState(null);
     const [bookmarkError, setBookmarkError] = useState('');
     const [savingBookmark, setSavingBookmark] = useState(false);
     const [showVersionPicker, setShowVersionPicker] = useState(openComparison);
-    const [documentVersionIds, setDocumentVersionIds] = useState([]);
+    const [documentVersionIds, setDocumentVersionIds] = useState(initialVersionIds ?? []);
     const [selectedResumeVersions, setSelectedResumeVersions] = useState([]);
     const [comparison, setComparison] = useState(null);
     const [comparisonError, setComparisonError] = useState('');
     const [comparing, setComparing] = useState(false);
+    // 개발 모드(StrictMode)에서 자동 비교 요청이 두 번 나가지 않게 막는다.
+    const autoCompared = useRef(false);
 
     useEffect(() => {
         if (!Number.isSafeInteger(id) || id < 1) return;
@@ -119,17 +124,27 @@ function changeSelectedVersions(nextIds, changedVersion) {
     setComparisonError('');
 }
 
+    // 추천에서 넘어오면 추천에 쓴 자료로 저장된 분석 결과를 바로 불러온다.
+    useEffect(() => {
+        if (autoCompared.current || !initialVersionIds?.length) return;
+        autoCompared.current = true;
+        requestComparison(initialVersionIds);
+    }, [initialVersionIds]);
+
     // 현재 공고 ID와 선택한 자료 버전 ID로 매칭을 요청한다.
     async function runComparison(event) {
         event.preventDefault();
         if (comparing || documentVersionIds.length === 0) return;
+        await requestComparison(documentVersionIds);
+    }
 
+    async function requestComparison(versionIds) {
         setComparing(true);
         setComparison(null);
         setComparisonError('');
 
         try {
-            const result = await matchPostingMaterials(id, documentVersionIds);
+            const result = await matchPostingMaterials(id, versionIds);
             setComparison(result);
         } catch (error) {
             setComparisonError(error.message || '자료 비교를 완료하지 못했어요.');

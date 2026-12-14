@@ -269,7 +269,7 @@ export function RecommendOutcome() {
             {results.length > 0 && (
                 <section className="pf-recs" aria-label="추천 결과, 매칭률 높은 순">
                     {results.map((posting, index) => (
-                        <RecommendCard key={posting.postingId} posting={posting} index={index} />
+                        <RecommendCard key={posting.postingId} posting={posting} index={index} versionIds={versionIds} />
                     ))}
                 </section>
             )}
@@ -324,7 +324,7 @@ function Waiting() {
 const rateColor = rate => (rate == null ? '#9aa6b2' : rate >= 75 ? 'var(--green)' : rate >= 65 ? '#0873b0' : '#7a4f00');
 const barColor = rate => (rate >= 75 ? 'var(--green)' : rate >= 65 ? '#0873b0' : '#b07800');
 
-function RecommendCard({ posting, index }) {
+function RecommendCard({ posting, index, versionIds }) {
     const organization = posting.orgName || '기업';
     const detailPath = '/p/postings/' + posting.postingId;
     const rate = posting.matchRate == null ? null : Math.round(Number(posting.matchRate));
@@ -357,7 +357,7 @@ function RecommendCard({ posting, index }) {
             <div className="acts">
                 <Link className="btn" to={detailPath}>공고 보기</Link>
                 {rate != null && (
-                    <Link className={`btn${best ? ' primary pf-strong' : ''}`} to={detailPath + '?compare=1'}>근거 확인</Link>
+                    <Link className={`btn${best ? ' primary pf-strong' : ''}`} to={detailPath + '?compare=1'} state={{ versionIds }}>근거 확인</Link>
                 )}
             </div>
         </article>

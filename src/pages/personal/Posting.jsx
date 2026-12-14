@@ -24,15 +24,6 @@ export function PostingDetail() {
     const [params] = useSearchParams();
     const openComparison = params.get('compare') === '1';
 
-    const feedbackParams = new URLSearchParams({ postingId: String(id) });
-
-    // 이력서를 한 버전만 골랐을 때 첨삭 화면에서 그 버전을 미리 선택한다.
-    if (selectedResumeVersions.length === 1) {
-        const resume = selectedResumeVersions[0];
-        feedbackParams.set('documentId', String(resume.documentId));
-        feedbackParams.set('versionId', String(resume.versionId));
-    }
-
     // 다른 공고로 이동하면 자료 선택과 비교 결과를 초기화한다.
     return (
         <PostingDetailContent
@@ -173,6 +164,15 @@ function changeSelectedVersions(nextIds, changedVersion) {
         ? `${posting.closeAt.replace('T', ' ').slice(0, 16)} 마감`
         : '';
     const metadata = [...conditions, deadline].filter(Boolean).join(' · ');
+
+    const feedbackParams = new URLSearchParams({ postingId: String(id) });
+
+    // 이력서를 한 버전만 골랐을 때 첨삭 화면에서 그 버전을 미리 선택한다.
+    if (selectedResumeVersions.length === 1) {
+        const resume = selectedResumeVersions[0];
+        feedbackParams.set('documentId', String(resume.documentId));
+        feedbackParams.set('versionId', String(resume.versionId));
+    }
 
     return (
         <>

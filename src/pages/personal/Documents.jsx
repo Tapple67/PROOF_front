@@ -1,5 +1,4 @@
-
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
     addPdfVersion,
     createGithubDocument,
@@ -8,7 +7,7 @@ import {
     getDocuments,
 } from '../../api/api';
 import { getAccessToken, request } from '../../api/http';
-import { CardHead, PageHead, useToast } from '../../components/ui';
+import { useToast } from '../../components/ui';
 
 const types = {
     RESUME: '이력서',
@@ -16,34 +15,51 @@ const types = {
     GITHUB: 'GitHub',
 };
 
+const uploadTypes = [
+    ['RESUME', '이력서 PDF'],
+    ['PORTFOLIO', '포트폴리오 PDF'],
+    ['GITHUB', 'GitHub 저장소'],
+];
+
 const statuses = {
     PENDING: ['추출 대기', 'b-yellow'],
     DONE: ['추출 완료', 'b-green'],
     FAILED: ['추출 실패', 'b-red'],
 };
 
+const MAX_FILE = 10 * 1024 * 1024;
 const initialForm = { title: '', docType: 'RESUME', file: null, repoUrl: '' };
+
+const formatSize = bytes => (bytes >= 1024 * 1024
+    ? `${(bytes / 1024 / 1024).toFixed(1)}MB`
+    : `${Math.max(1, Math.round(bytes / 1024))}KB`);
+
+const formatDate = value => (value ? value.slice(0, 10).replaceAll('-', '.') : '');
 
 export default function Documents() {
     const [docs, setDocs] = useState([]);
     const [loading, setLoading] = useState(true);
     const [listError, setListError] = useState('');
     const [detail, setDetail] = useState(null);
-    const [editor, setEditor] = useState(null);
+    // 기본은 새 자료 등록, 버전 추가 · 제목 수정은 같은 카드에서 처리한다.
+    const [editor, setEditor] = useState({ mode: 'create' });
     const [form, setForm] = useState(initialForm);
     const [formError, setFormError] = useState('');
     const [actionError, setActionError] = useState('');
     const [busy, setBusy] = useState(false);
+    const [dragging, setDragging] = useState(false);
+    const [filter, setFilter] = useState('ALL');
     const [toast, show] = useToast();
+    const fileInput = useRef(null);
 
-    const creating = editor?.mode === 'create';
-    const renaming = editor?.mode === 'rename';
-    const isGithub = form.docType === 'GITHUB';
+    const creating = editor.mode === 'create';
+    const renaming = editor.mode === 'rename';
+    const addingVersion = editor.mode === 'version';
+    const isGithub = creating && form.docType === 'GITHUB';
 
     async function loadDocuments() {
         setLoading(true);
         setListError('');
-
         try {
             setDocs(await getDocuments());
         } catch (error) {
@@ -64,17 +80,46 @@ export default function Documents() {
             : initialForm);
         setFormError('');
         setActionError('');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function resetEditor() {
+        setEditor({ mode: 'create' });
+        setForm(initialForm);
+        setFormError('');
+        if (fileInput.current) fileInput.current.value = '';
     }
 
     function setField(name, value) {
         setForm(current => ({ ...current, [name]: value }));
     }
 
+    function pickFile(file) {
+        if (!file) return;
+        if (!file.name.toLowerCase().endsWith('.pdf')) {
+            setFormError('PDF 파일을 선택해 주세요.');
+            return;
+        }
+        if (file.size > MAX_FILE) {
+            setFormError('파일은 10MB 이하만 올릴 수 있어요.');
+            return;
+        }
+        setFormError('');
+        setField('file', file);
+    }
+
+    function dropFile(event) {
+        event.preventDefault();
+        setDragging(false);
+        if (busy) return;
+        pickFile(event.dataTransfer.files?.[0]);
+    }
+
     async function submit(event) {
         event.preventDefault();
         if (busy) return;
-
         setFormError('');
+
         const title = form.title.trim();
         const repoUrl = form.repoUrl.trim();
 
@@ -82,33 +127,26 @@ export default function Documents() {
             setFormError('자료 제목을 입력해 주세요.');
             return;
         }
-        if (creating && isGithub && !repoUrl) {
+        if (isGithub && !repoUrl) {
             setFormError('공개 GitHub 저장소 링크를 입력해 주세요.');
             return;
         }
-        if (!renaming && !isGithub) {
-            if (!form.file || !form.file.name.toLowerCase().endsWith('.pdf')) {
-                setFormError('PDF 파일을 선택해 주세요.');
-                return;
-            }
-            if (form.file.size > 10 * 1024 * 1024) {
-                setFormError('파일은 10MB 이하만 올릴 수 있어요.');
-                return;
-            }
+        if (!renaming && !isGithub && !form.file) {
+            setFormError('PDF 파일을 선택해 주세요.');
+            return;
         }
 
         setBusy(true);
         try {
             let result;
             let message;
-
             if (renaming) {
                 result = await request(`/api/v1/documents/${editor.documentId}`, {
                     method: 'PATCH',
                     body: { title },
                 });
                 message = '제목을 수정했어요.';
-            } else if (editor.mode === 'version') {
+            } else if (addingVersion) {
                 result = await addPdfVersion(editor.documentId, form.file);
                 message = '새 버전을 등록했어요.';
             } else if (isGithub) {
@@ -118,9 +156,8 @@ export default function Documents() {
                 result = await createPdfDocument({ title, docType: form.docType, file: form.file });
                 message = 'PDF 자료를 등록했어요.';
             }
-
             setDetail(current => current?.documentId === result.documentId ? result : current);
-            setEditor(null);
+            resetEditor();
             show(message);
             await loadDocuments();
         } catch (error) {
@@ -130,11 +167,13 @@ export default function Documents() {
         }
     }
 
-    async function openVersions(documentId) {
+    async function toggleVersions(documentId) {
+        if (detail?.documentId === documentId) {
+            setDetail(null);
+            return;
+        }
         setBusy(true);
-        setDetail(null);
         setActionError('');
-
         try {
             setDetail(await getDocument(documentId));
         } catch (error) {
@@ -147,13 +186,11 @@ export default function Documents() {
     async function downloadOriginal(documentId, version) {
         setBusy(true);
         setActionError('');
-
         try {
             const blob = await request(
                 `/api/v1/documents/${documentId}/versions/${version.versionId}/original`,
                 { responseType: 'blob' },
             );
-
             const url = URL.createObjectURL(blob);
             const link = window.document.createElement('a');
             link.href = url;
@@ -161,7 +198,6 @@ export default function Documents() {
             window.document.body.appendChild(link);
             link.click();
             link.remove();
-
             setTimeout(() => URL.revokeObjectURL(url), 1000);
         } catch (error) {
             setActionError(error.message);
@@ -172,10 +208,8 @@ export default function Documents() {
 
     async function deleteDocument(doc) {
         if (!window.confirm(`"${doc.title}" 자료를 삭제할까요?`)) return;
-
         setBusy(true);
         setActionError('');
-
         try {
             const token = getAccessToken();
             // 삭제 성공 응답은 204 No Content다.
@@ -183,12 +217,10 @@ export default function Documents() {
                 method: 'DELETE',
                 headers: token ? { Authorization: `Bearer ${token}` } : {},
             });
-
             if (!response.ok) {
                 const body = await response.json().catch(() => null);
                 throw new Error(body?.error?.message || '자료를 삭제하지 못했어요.');
             }
-
             setDetail(current => current?.documentId === doc.documentId ? null : current);
             show('자료를 삭제했어요.');
             await loadDocuments();
@@ -199,77 +231,173 @@ export default function Documents() {
         }
     }
 
+    const counts = docs.reduce((acc, doc) => {
+        const status = doc.latestVersion?.parseStatus;
+        if (status === 'DONE') acc.done += 1;
+        if (status === 'PENDING') acc.pending += 1;
+        return acc;
+    }, { done: 0, pending: 0 });
+
+    const visibleDocs = filter === 'ALL' ? docs : docs.filter(doc => doc.docType === filter);
+    const editorTitle = creating ? '자료 올리기' : renaming ? '제목 수정' : '새 버전 올리기';
+    const latestNo = detail ? Math.max(0, ...detail.versions.map(v => v.versionNo ?? 0)) : 0;
+
     return (
-        <>
-            <PageHead title="마이페이지 · 내 자료"
-                desc="이력서·포트폴리오 PDF와 GitHub README를 관리해요.">
-                <button className="btn primary" type="button"
-                    disabled={busy || !!editor} onClick={() => openEditor('create')}>
-                    자료 추가
-                </button>
-            </PageHead>
+        <div className="pf-narrow">
+            <div className="pf-head">
+                <h1 className="pf-h1">내 자료</h1>
+                {docs.length > 0 && (
+                    <div className="pf-chips">
+                        <span className="badge b-gray">등록 {docs.length}</span>
+                        <span className="badge b-green">사용 가능 {counts.done}</span>
+                        {counts.pending > 0 && <span className="badge b-yellow">추출 대기 {counts.pending}</span>}
+                    </div>
+                )}
+            </div>
 
-            {editor && (
-                <section className="card" style={{ marginBottom: 16 }}>
-                    <CardHead title={creating ? '자료 추가' : renaming ? '제목 수정' : '새 버전 추가'} />
-                    <form onSubmit={submit}>
-                        <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0 }}>
-                            {creating && (
-                                <div className="field">
-                                    <label htmlFor="document-type">자료 종류</label>
-                                    <select id="document-type" className="input" value={form.docType}
-                                        onChange={event => setForm({
-                                            ...form, docType: event.target.value, file: null, repoUrl: '',
-                                        })}>
-                                        {Object.entries(types).map(([value, label]) => (
-                                            <option key={value} value={value}>{label}</option>
-                                        ))}
-                                    </select>
-                                </div>
+            <section className="pf-card" aria-labelledby="upload-title">
+                <form onSubmit={submit}>
+                    <fieldset disabled={busy} className="pf-stack" style={{ border: 0, margin: 0, padding: 0 }}>
+                        <div className="row">
+                            <h2 id="upload-title">{editorTitle}</h2>
+                            <span className="spacer" />
+                            {!creating && (
+                                <button type="button" className="btn" onClick={resetEditor}>취소</button>
                             )}
+                        </div>
 
-                            {creating || renaming ? (
-                                <div className="field">
-                                    <label htmlFor="document-title">자료 제목</label>
-                                    <input id="document-title" className="input" required maxLength={200}
-                                        value={form.title}
-                                        onChange={event => setField('title', event.target.value)} />
-                                </div>
-                            ) : <p><b>{form.title}</b>에 새 PDF를 추가해요.</p>}
-
-                            {creating && isGithub && (
-                                <div className="field">
-                                    <label htmlFor="document-repo">공개 GitHub 저장소 링크</label>
-                                    <input id="document-repo" className="input" type="url" required
-                                        maxLength={500} placeholder="https://github.com/계정명/저장소명"
-                                        value={form.repoUrl}
-                                        onChange={event => setField('repoUrl', event.target.value)} />
-                                </div>
-                            )}
-
-                            {!renaming && !isGithub && (
-                                <div className="field">
-                                    <label htmlFor="document-file">PDF 파일 · 최대 10MB</label>
-                                    <input key={form.docType} id="document-file" className="input"
-                                        type="file" accept=".pdf,application/pdf" required
-                                        onChange={event => setField('file', event.target.files[0] ?? null)} />
-                                </div>
-                            )}
-
-                            {formError && <p role="alert">{formError}</p>}
-                            <div className="row">
-                                <button type="button" className="btn" onClick={() => setEditor(null)}>취소</button>
-                                <button type="submit" className="btn primary">
-                                    {busy ? '저장 중…' : renaming ? '수정' : '등록'}
-                                </button>
+                        {creating && (
+                            <div className="pf-seg" role="radiogroup" aria-label="자료 종류">
+                                {uploadTypes.map(([value, label]) => (
+                                    <label key={value} className={form.docType === value ? 'on' : ''}>
+                                        <input
+                                            type="radio"
+                                            name="docType"
+                                            value={value}
+                                            checked={form.docType === value}
+                                            onChange={() => setForm({ ...form, docType: value, file: null, repoUrl: '' })}
+                                        />
+                                        {label}
+                                    </label>
+                                ))}
                             </div>
-                        </fieldset>
-                    </form>
-                </section>
-            )}
+                        )}
 
-            <section className="card">
-                <CardHead title="등록한 자료" />
+                        {(creating || renaming) ? (
+                            <div className="pf-field">
+                                <label htmlFor="document-title">자료 제목</label>
+                                <input
+                                    id="document-title"
+                                    className="input"
+                                    required
+                                    maxLength={200}
+                                    value={form.title}
+                                    onChange={event => setField('title', event.target.value)}
+                                />
+                            </div>
+                        ) : (
+                            <p style={{ margin: 0 }}><b>{form.title}</b> · {types[form.docType]}</p>
+                        )}
+
+                        {isGithub && (
+                            <div className="pf-field">
+                                <label htmlFor="document-repo">공개 GitHub 저장소 링크</label>
+                                <input
+                                    id="document-repo"
+                                    className="input"
+                                    type="url"
+                                    required
+                                    maxLength={500}
+                                    placeholder="https://github.com/계정명/저장소명"
+                                    value={form.repoUrl}
+                                    onChange={event => setField('repoUrl', event.target.value)}
+                                />
+                            </div>
+                        )}
+
+                        {!renaming && !isGithub && (
+                            form.file ? (
+                                <div className="pf-file">
+                                    <span className="ext" aria-hidden="true">PDF</span>
+                                    <div className="name">
+                                        <div className="row" style={{ justifyContent: 'space-between' }}>
+                                            <b>{form.file.name}</b>
+                                            <span className="small muted">{formatSize(form.file.size)}</span>
+                                        </div>
+                                        {busy && (
+                                            <div className="pf-bar" role="progressbar" aria-label="업로드 중">
+                                                <div />
+                                            </div>
+                                        )}
+                                    </div>
+                                    {!busy && (
+                                        <button
+                                            type="button"
+                                            className="btn"
+                                            aria-label="파일 빼기"
+                                            onClick={() => {
+                                                setField('file', null);
+                                                if (fileInput.current) fileInput.current.value = '';
+                                            }}
+                                        >
+                                            ✕
+                                        </button>
+                                    )}
+                                </div>
+                            ) : (
+                                <label
+                                    htmlFor="document-file"
+                                    className={`pf-drop${dragging ? ' over' : ''}`}
+                                    onDragOver={event => { event.preventDefault(); setDragging(true); }}
+                                    onDragLeave={() => setDragging(false)}
+                                    onDrop={dropFile}
+                                >
+                                    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#0873b0" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                        <path d="M12 16V4" /><path d="M7 9l5-5 5 5" /><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
+                                    </svg>
+                                    <b>PDF를 여기에 끌어다 놓으세요</b>
+                                    <span>또는 <u>파일 선택</u> · PDF만, 최대 10MB</span>
+                                    <input
+                                        ref={fileInput}
+                                        id="document-file"
+                                        type="file"
+                                        accept=".pdf,application/pdf"
+                                        onChange={event => pickFile(event.target.files[0])}
+                                    />
+                                </label>
+                            )
+                        )}
+
+                        {formError && <p role="alert" className="small" style={{ color: 'var(--red)', margin: 0 }}>{formError}</p>}
+
+                        <div className="row" style={{ justifyContent: 'flex-end' }}>
+                            <button type="submit" className="btn primary pf-strong pf-btn">
+                                {busy ? '저장 중…' : renaming ? '수정하기' : '등록하기'}
+                            </button>
+                        </div>
+                    </fieldset>
+                </form>
+            </section>
+
+            <section className="pf-card" aria-labelledby="list-title">
+                <div className="row" style={{ flexWrap: 'wrap', marginBottom: 16 }}>
+                    <h2 id="list-title">등록한 자료</h2>
+                    <span className="spacer" />
+                    <div className="pf-filter pf-chips" role="group" aria-label="종류로 거르기">
+                        {[['ALL', '전체'], ...Object.entries(types)].map(([value, label]) => (
+                            <button
+                                key={value}
+                                type="button"
+                                className="btn"
+                                aria-pressed={filter === value}
+                                onClick={() => setFilter(value)}
+                            >
+                                {label}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+
                 {actionError && <p role="alert">{actionError}</p>}
                 {loading && <p role="status">자료를 불러오는 중이에요.</p>}
                 {!loading && listError && (
@@ -278,67 +406,106 @@ export default function Documents() {
                         <button type="button" className="btn" onClick={loadDocuments}>다시 불러오기</button>
                     </div>
                 )}
-                {!loading && !listError && docs.length === 0 && <p>등록한 자료가 아직 없어요.</p>}
+                {!loading && !listError && visibleDocs.length === 0 && (
+                    <div className="empty">등록한 자료가 없어요.</div>
+                )}
 
-                {!loading && !listError && docs.map(doc => {
-                    const version = doc.latestVersion;
-                    const [status, color] = statuses[version?.parseStatus] ?? ['상태 없음', 'b-gray'];
-                    const canAddVersion = doc.docType === 'RESUME' || doc.docType === 'PORTFOLIO';
+                {!loading && !listError && visibleDocs.length > 0 && (
+                    <div className="pf-docs">
+                        {visibleDocs.map(doc => {
+                            const version = doc.latestVersion;
+                            const [status, color] = statuses[version?.parseStatus] ?? ['상태 없음', 'b-gray'];
+                            const canAddVersion = doc.docType === 'RESUME' || doc.docType === 'PORTFOLIO';
+                            const open = detail?.documentId === doc.documentId;
+                            const meta = doc.docType === 'GITHUB'
+                                ? [version?.repoUrl?.replace(/^https?:\/\//, ''), version?.commitSha?.slice(0, 7)]
+                                : [version && `v${version.versionNo}`, version?.fileName, formatDate(version?.createdAt)];
 
-                    return (
-                        <div className="list-row" key={doc.documentId}>
-                            <div>
-                                <b>{doc.title}</b>
-                                <div className="small muted">
-                                    {types[doc.docType] ?? doc.docType}
-                                    {version && ` · v${version.versionNo}`}
-                                    {version?.fileName && ` · ${version.fileName}`}
-                                </div>
+                            return (
+                                <article key={doc.documentId} className={`pf-doc${open ? ' on' : ''}`}>
+                                    <div className="top">
+                                        <span className={`badge ${doc.docType === 'GITHUB' ? 'b-gray' : 'b-blue'}`}>
+                                            {types[doc.docType] ?? doc.docType}
+                                        </span>
+                                        <span className={`badge ${color}`}>{status}</span>
+                                    </div>
+                                    <div>
+                                        <b style={{ fontSize: 15 }}>{doc.title}</b>
+                                        <div className="meta">{meta.filter(Boolean).join(' · ')}</div>
+                                    </div>
+                                    <div className="acts">
+                                        <button
+                                            type="button"
+                                            className="btn"
+                                            aria-expanded={open}
+                                            disabled={busy}
+                                            onClick={() => toggleVersions(doc.documentId)}
+                                        >
+                                            {open ? '버전 닫기' : '버전 보기'}
+                                        </button>
+                                        {canAddVersion && (
+                                            <button type="button" className="btn" disabled={busy}
+                                                onClick={() => openEditor('version', doc)}>새 버전</button>
+                                        )}
+                                    </div>
+                                    <div className="row" style={{ gap: 14 }}>
+                                        <button type="button" className="pf-link" disabled={busy}
+                                            onClick={() => openEditor('rename', doc)}>제목 수정</button>
+                                        <button type="button" className="pf-link danger" disabled={busy}
+                                            onClick={() => deleteDocument(doc)}>삭제</button>
+                                    </div>
+                                </article>
+                            );
+                        })}
+                    </div>
+                )}
+
+                {detail && (
+                    <div className="pf-versions">
+                        <b style={{ color: 'var(--navy)' }}>{detail.title} · 버전 기록</b>
+                        {detail.versions.length === 0 ? (
+                            <p className="muted">등록된 버전이 없어요.</p>
+                        ) : (
+                            <div className="pf-vt-wrap">
+                                <table className="pf-vt">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col" style={{ width: '12%' }}>버전</th>
+                                            <th scope="col" style={{ width: '40%' }}>파일</th>
+                                            <th scope="col" style={{ width: '18%' }}>올린 날</th>
+                                            <th scope="col" style={{ width: '15%' }}>상태</th>
+                                            <th scope="col" style={{ width: '15%', textAlign: 'right' }}>원본</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {detail.versions.map(version => {
+                                            const [status, color] = statuses[version.parseStatus] ?? ['상태 없음', 'b-gray'];
+                                            return (
+                                                <tr key={version.versionId}>
+                                                    <td>
+                                                        <b>v{version.versionNo}</b>
+                                                        {version.versionNo === latestNo && <> <span className="badge b-blue">최신</span></>}
+                                                    </td>
+                                                    <td>{version.fileName || version.repoUrl}</td>
+                                                    <td>{formatDate(version.createdAt)}</td>
+                                                    <td><span className={`badge ${color}`}>{status}</span></td>
+                                                    <td style={{ textAlign: 'right' }}>
+                                                        <button type="button" className="pf-link" disabled={busy}
+                                                            onClick={() => downloadOriginal(detail.documentId, version)}>
+                                                            내려받기
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
                             </div>
-                            <span className="spacer" />
-                            <span className={`badge ${color}`}>{status}</span>
-                            <button type="button" className="btn" disabled={busy || !!editor}
-                                onClick={() => openVersions(doc.documentId)}>버전 보기</button>
-                            {canAddVersion && (
-                                <button type="button" className="btn" disabled={busy || !!editor}
-                                    onClick={() => openEditor('version', doc)}>새 버전 추가</button>
-                            )}
-                            <button type="button" className="btn" disabled={busy || !!editor}
-                                onClick={() => openEditor('rename', doc)}>제목 수정</button>
-                            <button type="button" className="btn" disabled={busy || !!editor}
-                                onClick={() => deleteDocument(doc)}>삭제</button>
-                        </div>
-                    );
-                })}
+                        )}
+                    </div>
+                )}
             </section>
-
-            {detail && (
-                <section className="card" style={{ marginTop: 16 }}>
-                    <CardHead title={`${detail.title} · 버전 목록`} />
-                    {detail.versions.length === 0 && <p>등록된 버전이 없어요.</p>}
-                    {detail.versions.map(version => {
-                        const [status, color] = statuses[version.parseStatus] ?? ['상태 없음', 'b-gray'];
-
-                        return (
-                            <div className="list-row" key={version.versionId}>
-                                <div>
-                                    <b>v{version.versionNo}</b>
-                                    <div className="small muted">{version.fileName}</div>
-                                </div>
-                                <span className="spacer" />
-                                <span className={`badge ${color}`}>{status}</span>
-                                <button type="button" className="btn" disabled={busy}
-                                    onClick={() => downloadOriginal(detail.documentId, version)}>
-                                    원본 다운로드
-                                </button>
-                            </div>
-                        );
-                    })}
-                    <button type="button" className="btn" disabled={busy}
-                        onClick={() => setDetail(null)}>닫기</button>
-                </section>
-            )}
             {toast}
-        </>
+        </div>
     );
 }

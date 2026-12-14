@@ -10,7 +10,7 @@ import {
 } from '../../api/postingApi';
 import { EvidenceList } from '../../components/Evidence';
 import PostingOriginalFile from '../../components/PostingOriginalFile';
-import { CardHead, Logo, PageHead, Rate, useLoad, useToast } from '../../components/ui';
+import { CardHead, Logo, PageHead, Rate, loginCompanyName, useLoad, useToast } from '../../components/ui';
 
 const STATUS = {
     SUBMITTED: ['새 지원', 'b-gray'],
@@ -29,10 +29,19 @@ const EMPTY_POSTING = {
     title: '',
     jobCategory: '',
     careerLevel: '',
+    employmentType: '',
+    location: '',
+    sourceUrl: '',
     closeAt: '',
     keywords: '',
     description: '',
 };
+
+// 공고 등록 화면의 선택지 (DB 컬럼은 자유 입력이라 목록에 없는 값도 저장된 그대로 보여 준다)
+const CAREER_LEVELS = ['신입', '경력', '신입·경력', '무관'];
+const EMPLOYMENT_TYPES = ['정규직', '계약직', '인턴', '파견직'];
+
+const splitKeywords = value => value.split(',').map(item => item.trim()).filter(Boolean);
 
 const MAX_FILE = 10 * 1024 * 1024;
 
@@ -302,6 +311,7 @@ function PostingEditor({ postingId }) {
     const [loadError, setLoadError] = useState('');
     const [saveError, setSaveError] = useState(null);
     const [saving, setSaving] = useState(false);
+    const [keywordDraft, setKeywordDraft] = useState('');
 
     useEffect(() => {
         if (!editing || !validId) return;
@@ -316,6 +326,9 @@ function PostingEditor({ postingId }) {
                     title: posting.title ?? '',
                     jobCategory: posting.jobCategory ?? '',
                     careerLevel: posting.careerLevel ?? '',
+                    employmentType: posting.employmentType ?? '',
+                    location: posting.location ?? '',
+                    sourceUrl: posting.sourceUrl ?? '',
                     closeAt: posting.closeAt?.slice(0, 19) ?? '',
                     keywords: posting.keywords ?? '',
                     description: posting.description ?? '',
@@ -376,6 +389,10 @@ function PostingEditor({ postingId }) {
             title,
             jobCategory: form.jobCategory.trim() || null,
             careerLevel: form.careerLevel.trim() || null,
+            // 아래 세 값은 백엔드 PostingCreateRequest · PostingUpdateRequest에 필드를 추가해야 저장된다.
+            employmentType: form.employmentType.trim() || null,
+            location: form.location.trim() || null,
+            sourceUrl: form.sourceUrl.trim() || null,
             closeAt: form.closeAt || null,
             keywords: form.keywords.trim() || null,
             description: description || null,
@@ -408,7 +425,7 @@ function PostingEditor({ postingId }) {
 
     const fieldError = name => saveError?.details?.find(item => item.field === name)?.reason;
     const field = (name, label, props = {}) => (
-        <div className="field">
+        <div className="pf-field">
             <label htmlFor={`posting-${name}`}>{label}</label>
             <input
                 id={`posting-${name}`}
@@ -418,9 +435,43 @@ function PostingEditor({ postingId }) {
                 onChange={changeField}
                 {...props}
             />
-            {fieldError(name) && <p className="small">{fieldError(name)}</p>}
+            {fieldError(name) && <p className="err">{fieldError(name)}</p>}
         </div>
     );
+    const select = (name, label, choices) => (
+        <div className="pf-field">
+            <label htmlFor={`posting-${name}`}>{label}</label>
+            <select id={`posting-${name}`} className="input" name={name} value={form[name]} onChange={changeField}>
+                <option value="">선택 안 함</option>
+                {[...new Set([...choices, form[name]].filter(Boolean))].map(choice => (
+                    <option key={choice} value={choice}>{choice}</option>
+                ))}
+            </select>
+            {fieldError(name) && <p className="err">{fieldError(name)}</p>}
+        </div>
+    );
+
+    const keywords = splitKeywords(form.keywords);
+
+    function setKeywords(items) {
+        setForm(current => ({ ...current, keywords: items.join(', ') }));
+    }
+
+    function addKeyword() {
+        const value = keywordDraft.replaceAll(',', ' ').trim();
+        if (value && !keywords.includes(value)) setKeywords([...keywords, value]);
+        setKeywordDraft('');
+    }
+
+    function keywordKey(event) {
+        if (event.nativeEvent.isComposing) return;
+        if (event.key === 'Enter' || event.key === ',') {
+            event.preventDefault();
+            addKeyword();
+        } else if (event.key === 'Backspace' && !keywordDraft && keywords.length) {
+            setKeywords(keywords.slice(0, -1));
+        }
+    }
 
     if (!validId || loadError) {
         return (
@@ -439,88 +490,194 @@ function PostingEditor({ postingId }) {
         return <div className="empty" role="status">공고를 불러오는 중이에요.</div>;
     }
 
+    const closeLabel = form.closeAt ? `${form.closeAt.slice(5, 16).replace('-', '.').replace('T', ' ')} 마감` : '';
+    const previewMeta = [form.jobCategory, form.location, form.careerLevel, form.employmentType, closeLabel]
+        .map(item => item?.trim()).filter(Boolean).join(' · ');
+
     return (
-        <form onSubmit={submitPosting}>
-            <PageHead title={editing ? '공고 수정' : '공고 등록'}>
-                <Link to="/c" className="btn">목록</Link>
-                <button type="submit" className="btn" disabled={saving}>
-                    {editing ? '수정 저장' : '임시 저장'}
-                </button>
-                {currentStatus === 'DRAFT' && (
-                    <button type="submit" value="OPEN" className="btn primary" disabled={saving}>
-                        공고 게시
+        <form onSubmit={submitPosting} className="pf-mid">
+            <div className="pf-head">
+                <div>
+                    <Link to="/c" className="pf-link">← 공고 목록</Link>
+                    <h1 className="pf-h1" style={{ marginTop: 4 }}>
+                        {editing ? '공고 수정' : '공고 등록'}
+                        {editing && (
+                            <span className={`badge ${POSTING_STATUS[currentStatus]?.[1] ?? 'b-gray'}`} style={{ marginLeft: 10, verticalAlign: 'middle' }}>
+                                {POSTING_STATUS[currentStatus]?.[0]}
+                            </span>
+                        )}
+                    </h1>
+                </div>
+                <div className="actions">
+                    <button type="submit" className="btn pf-btn" disabled={saving}>
+                        {editing ? '수정 저장' : '임시 저장'}
                     </button>
-                )}
-            </PageHead>
+                    {currentStatus === 'DRAFT' && (
+                        <button type="submit" value="OPEN" className="btn primary pf-strong pf-btn" disabled={saving}>
+                            게시하기
+                        </button>
+                    )}
+                </div>
+            </div>
 
             {saveError && (
-                <p role="alert" className="small">
+                <p role="alert" className="small" style={{ color: 'var(--red)' }}>
                     {saveError.message || '공고를 저장하지 못했어요.'}
                 </p>
             )}
 
-            <div className="card">
-                <CardHead
-                    title="공고 내용"
-                    sub={editing ? POSTING_STATUS[currentStatus]?.[0] : undefined}
-                />
+            <fieldset disabled={saving} className="pf-editor" style={{ border: 0, margin: 0, padding: 0 }}>
+                <div className="main-col">
+                    <section className="pf-card pf-stack" aria-labelledby="posting-file-title">
+                        <div className="row" style={{ flexWrap: 'wrap' }}>
+                            <h2 id="posting-file-title">공고 원본</h2>
+                            <span className="spacer" />
+                            <span className="small muted">PDF·PNG·JPG · 최대 10MB · 선택</span>
+                        </div>
 
-                <fieldset disabled={saving} style={{ border: 0, margin: 0, padding: 0 }}>
-                    {field('title', '공고명', { required: true, maxLength: 200 })}
-
-                    <div className="grid-3">
-                        {field('jobCategory', '직무', { maxLength: 50 })}
-                        {field('careerLevel', '경력', { maxLength: 20 })}
-                        {field('closeAt', '마감 일시', { type: 'datetime-local', step: 1 })}
-                    </div>
-
-                    {field('keywords', '핵심 키워드', { maxLength: 500 })}
-
-                    <div className="field">
-                        <label htmlFor="posting-attachment">공고 원본 첨부</label>
+                        {attachment ? (
+                            <div className="pf-file">
+                                <span className={`ext${/\.pdf$/i.test(attachment.name) ? '' : ' img'}`} aria-hidden="true">
+                                    {attachment.name.split('.').pop().toUpperCase()}
+                                </span>
+                                <div className="name">
+                                    <b>{attachment.name}</b>
+                                    <span className="small muted">{Math.max(1, Math.round(attachment.size / 1024))}KB</span>
+                                </div>
+                                <label htmlFor="posting-attachment" className="btn pf-btn">파일 바꾸기</label>
+                                <button
+                                    type="button"
+                                    className="btn pf-btn"
+                                    style={{ color: 'var(--red)' }}
+                                    onClick={() => {
+                                        setAttachment(null);
+                                        const input = document.getElementById('posting-attachment');
+                                        if (input) input.value = '';
+                                    }}
+                                >
+                                    삭제
+                                </button>
+                            </div>
+                        ) : (
+                            <label htmlFor="posting-attachment" className="pf-drop">
+                                <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#0873b0" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                    <path d="M12 16V4" /><path d="M7 9l5-5 5 5" /><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
+                                </svg>
+                                <b>{original ? '새 원본으로 바꾸기' : '공고 원본 첨부'}</b>
+                                <span><u>파일 선택</u></span>
+                            </label>
+                        )}
                         <input
                             id="posting-attachment"
                             type="file"
                             accept=".pdf,.png,.jpg,.jpeg"
                             onChange={changeAttachment}
+                            style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }}
                         />
-                        <div className="small muted">PDF·PNG·JPG, 최대 10MB</div>
 
-                        {original && (
+                        {original && !attachment && (
                             <details>
-                                <summary>현재 공고 원본</summary>
-                                <PostingOriginalFile
-                                    postingId={id}
-                                    fileName={original.fileName}
-                                    company
-                                />
+                                <summary>현재 공고 원본 · {original.fileName}</summary>
+                                <PostingOriginalFile postingId={id} fileName={original.fileName} company />
                             </details>
                         )}
+                    </section>
 
-                        {attachment && (
-                            <p className="small muted">
-                                게시하면 선택한 파일을 공고 상세에 표시해요.
-                            </p>
-                        )}
-                    </div>
+                    <section className="pf-card pf-stack" aria-labelledby="posting-info-title">
+                        <h2 id="posting-info-title">공고 정보</h2>
 
-                    <div className="field">
-                        <label htmlFor="posting-description">본문</label>
-                        <textarea
-                            id="posting-description"
-                            name="description"
-                            className="input"
-                            style={{ minHeight: 200 }}
-                            value={form.description}
-                            onChange={changeField}
-                            required={!attachment && !original}
-                        />
-                        {fieldError('description') && (
-                            <p className="small">{fieldError('description')}</p>
-                        )}
-                    </div>
-                </fieldset>
-            </div>
+                        {field('title', '공고 제목', { required: true, maxLength: 200 })}
+
+                        <div className="pf-fields">
+                            {field('jobCategory', '직무', { maxLength: 50 })}
+                            {select('careerLevel', '경력', CAREER_LEVELS)}
+                            {select('employmentType', '고용 형태', EMPLOYMENT_TYPES)}
+                            {field('location', '근무지', { maxLength: 100, placeholder: '예: 서울 성수' })}
+                            {field('closeAt', '마감 일시', { type: 'datetime-local', step: 1 })}
+                        </div>
+
+                        <div className="pf-field">
+                            <div className="row" style={{ justifyContent: 'space-between' }}>
+                                <label htmlFor="posting-sourceUrl">접수 링크</label>
+                                <span className="hint">선택</span>
+                            </div>
+                            <input
+                                id="posting-sourceUrl"
+                                className="input"
+                                name="sourceUrl"
+                                type="url"
+                                placeholder="https://"
+                                maxLength={500}
+                                value={form.sourceUrl}
+                                onChange={changeField}
+                            />
+                            {fieldError('sourceUrl') && <p className="err">{fieldError('sourceUrl')}</p>}
+                        </div>
+
+                        <div className="pf-field">
+                            <label htmlFor="posting-keywords">키워드</label>
+                            <div className="pf-kw">
+                                {keywords.map(keyword => (
+                                    <span key={keyword}>
+                                        {keyword}
+                                        <button
+                                            type="button"
+                                            aria-label={`${keyword} 지우기`}
+                                            onClick={() => setKeywords(keywords.filter(item => item !== keyword))}
+                                        >
+                                            ×
+                                        </button>
+                                    </span>
+                                ))}
+                                <input
+                                    id="posting-keywords"
+                                    placeholder="입력 후 Enter"
+                                    value={keywordDraft}
+                                    onChange={event => setKeywordDraft(event.target.value)}
+                                    onKeyDown={keywordKey}
+                                    onBlur={addKeyword}
+                                    maxLength={100}
+                                />
+                            </div>
+                            <span className="hint">최대 500자</span>
+                            {fieldError('keywords') && <p className="err">{fieldError('keywords')}</p>}
+                        </div>
+
+                        <div className="pf-field">
+                            <label htmlFor="posting-description">본문</label>
+                            <textarea
+                                id="posting-description"
+                                name="description"
+                                className="input"
+                                rows={8}
+                                style={{ resize: 'vertical', lineHeight: 1.7 }}
+                                value={form.description}
+                                onChange={changeField}
+                                required={!attachment && !original}
+                            />
+                            {fieldError('description') && <p className="err">{fieldError('description')}</p>}
+                        </div>
+                    </section>
+                </div>
+
+                <aside>
+                    <section className="pf-card" aria-labelledby="posting-preview-title">
+                        <h2 id="posting-preview-title" style={{ fontSize: 15 }}>미리보기</h2>
+                        <div className="pf-preview">
+                            <small>{loginCompanyName('기업')}</small>
+                            <b>{form.title.trim() || '공고 제목'}</b>
+                            {previewMeta && <small>{previewMeta}</small>}
+                            {keywords.length > 0 && (
+                                <div className="pf-chips" style={{ marginTop: 4, gap: 6 }}>
+                                    {keywords.map(keyword => (
+                                        <span key={keyword} className="badge b-gray">{keyword}</span>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    </section>
+                </aside>
+            </fieldset>
         </form>
     );
 }

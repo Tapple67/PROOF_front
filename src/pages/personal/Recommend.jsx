@@ -1,79 +1,366 @@
-import { useEffect, useState } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { getDocument, getDocuments } from '../../api/api';
 import { recommendPostings } from '../../api/analysisApi';
 import { getPostings } from '../../api/postingApi';
-import { CardHead, OrgIcon, PageHead, Rate } from '../../components/ui';
-import PostingVersionPicker from './PostingVersionPicker';
+import { OrgIcon } from '../../components/ui';
 
 export function RecommendProgress() {
     return <Navigate to="/p/recommend" replace />;
 }
 
-export function RecommendResult() {
-    const [versionIds, setVersionIds] = useState([]);
-    const [recommendation, setRecommendation] = useState(null);
-    const [error, setError] = useState('');
-    const [busy, setBusy] = useState(false);
+const COLUMNS = [
+    {
+        type: 'RESUME',
+        label: '이력서',
+        rule: '1개 선택',
+        multi: false,
+        upload: '이력서 PDF 올리기',
+        icon: <><path d="M7 3h7l4 4v14H7z" /><path d="M14 3v4h4" /><path d="M10 12h5M10 16h5" /></>,
+    },
+    {
+        type: 'PORTFOLIO',
+        label: '포트폴리오',
+        rule: '1개 선택',
+        multi: false,
+        upload: '포트폴리오 PDF 올리기',
+        icon: <><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" /></>,
+    },
+    {
+        type: 'GITHUB',
+        label: 'GitHub',
+        rule: '저장소마다 1개',
+        multi: true,
+        upload: 'GitHub 저장소 올리기',
+        icon: <><path d="M8 17l-5-5 5-5" /><path d="M16 7l5 5-5 5" /></>,
+    },
+];
 
-    function changeSelection(nextIds) {
-        setVersionIds(nextIds);
-        setRecommendation(null);
-        setError('');
+const PARSE_LABEL = { PENDING: ['추출 대기', 'b-yellow'], FAILED: ['추출 실패', 'b-red'] };
+
+const shortDate = value => (value ? value.slice(5, 10).replace('-', '.') : '');
+
+// 자료별 버전을 모두 불러와 종류별 선택지로 바꾼다.
+async function loadOptions() {
+    const documents = (await getDocuments())
+        .filter(doc => COLUMNS.some(column => column.type === doc.docType));
+    const details = await Promise.all(documents.map(doc => getDocument(doc.documentId)));
+
+    return details.flatMap(detail => {
+        const versions = [...(detail.versions ?? [])].sort((a, b) => b.versionNo - a.versionNo);
+        // GitHub는 저장소마다 최신 버전 하나만 고른다.
+        const shown = detail.docType === 'GITHUB' ? versions.slice(0, 1) : versions;
+        const latestNo = versions[0]?.versionNo;
+
+        return shown.map(version => ({
+            versionId: version.versionId,
+            documentId: detail.documentId,
+            type: detail.docType,
+            label: detail.docType === 'GITHUB' ? detail.title : `${detail.title} v${version.versionNo}`,
+            sub: detail.docType === 'GITHUB'
+                ? (version.commitSha ? `커밋 ${version.commitSha.slice(0, 7)}` : 'README')
+                : [shortDate(version.createdAt), version.versionNo === latestNo && '최신'].filter(Boolean).join(' · '),
+            ready: version.parseStatus === 'DONE',
+            parseStatus: version.parseStatus,
+        }));
+    });
+}
+
+// 처음 열면 종류마다 사용할 수 있는 가장 최근 버전을 골라 둔다.
+function defaultSelection(options) {
+    const selected = [];
+    COLUMNS.forEach(column => {
+        const ready = options.filter(option => option.type === column.type && option.ready);
+        if (column.multi) selected.push(...ready.map(option => option.versionId));
+        else if (ready[0]) selected.push(ready[0].versionId);
+    });
+    return selected;
+}
+
+// P08 · 공고 추천 1단계: 자료 고르기
+export function RecommendResult() {
+    const navigate = useNavigate();
+    const [options, setOptions] = useState(null);
+    const [selected, setSelected] = useState([]);
+    const [error, setError] = useState('');
+
+    useEffect(() => {
+        let active = true;
+        loadOptions()
+            .then(items => {
+                if (!active) return;
+                setOptions(items);
+                setSelected(defaultSelection(items));
+            })
+            .catch(failure => {
+                if (active) setError(failure.message || '내 자료를 불러오지 못했어요.');
+            });
+        return () => { active = false; };
+    }, []);
+
+    function toggle(column, option, checked) {
+        setSelected(current => {
+            if (column.multi) {
+                return checked
+                    ? [...current, option.versionId]
+                    : current.filter(id => id !== option.versionId);
+            }
+            const others = current.filter(id =>
+                !options.some(item => item.versionId === id && item.type === column.type));
+            return [...others, option.versionId];
+        });
     }
 
-    async function runRecommendation(event) {
-        event.preventDefault();
-        if (busy || !versionIds.length) return;
+    const picked = (options ?? []).filter(option => selected.includes(option.versionId));
 
-        setBusy(true);
-        setError('');
-        setRecommendation(null);
-        try {
-            setRecommendation(await recommendPostings(versionIds));
-        } catch (failure) {
-            setError(failure.message || '공고 추천을 완료하지 못했어요.');
-        } finally {
-            setBusy(false);
-        }
+    function start() {
+        if (!picked.length) return;
+        navigate('/p/recommend/result', {
+            state: {
+                versionIds: picked.map(option => option.versionId),
+                picked: picked.map(option => ({
+                    type: COLUMNS.find(column => column.type === option.type).label,
+                    label: option.label,
+                })),
+            },
+        });
     }
 
     return (
-        <>
-            <PageHead title="공고 추천" desc="등록한 자료의 버전을 골라 맞는 공고를 찾아보세요." />
-            <form onSubmit={runRecommendation}>
-                <fieldset disabled={busy} style={{ margin: 0, padding: 0, border: 0 }}>
-                    <p className="small muted">
-                        이력서·포트폴리오는 각각 한 버전, GitHub는 저장소마다 한 버전을 선택할 수 있어요.
-                        {' '}<Link to="/p/documents">내 자료 관리</Link>
-                    </p>
-                    <PostingVersionPicker
-                        documentVersionIds={versionIds}
-                        onSelectionChange={changeSelection}
-                    />
-                    <button className="btn primary" type="submit" disabled={busy || !versionIds.length}>
-                        {busy ? '추천 공고를 찾는 중…' : '추천 받기'}
-                    </button>
-                </fieldset>
-            </form>
+        <div className="pf-pick">
+            <Steps current={1} />
+            <h1 className="pf-h1" style={{ fontSize: 28 }}>어떤 자료로 추천받을까요?</h1>
 
             {error && <p role="alert">{error}</p>}
-            {recommendation && (
-                <section className="card" style={{ margin: '16px 0' }}>
-                    <CardHead title="추천 결과" />
-                    {recommendation.results.length === 0 && (
-                        <p className="muted">추천할 게시 공고가 없어요.</p>
+            {!options && !error && <p role="status">내 자료를 불러오는 중이에요.</p>}
+
+            {options && (
+                <div className="pf-cols">
+                    {COLUMNS.map(column => {
+                        const items = options.filter(option => option.type === column.type);
+                        const count = items.filter(option => selected.includes(option.versionId)).length;
+
+                        return (
+                            <div key={column.type} className="pf-col">
+                                <fieldset>
+                                    <legend>
+                                        <span className="head">
+                                            <span className="ic" aria-hidden="true">
+                                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{column.icon}</svg>
+                                            </span>
+                                            <span style={{ flex: 1 }}>
+                                                <b>{column.label}</b>
+                                                <small>{column.rule}</small>
+                                            </span>
+                                            {count > 0 && <span className="badge b-blue">{count}개</span>}
+                                        </span>
+                                    </legend>
+
+                                    {items.length === 0 ? (
+                                        <div className="pf-empty-slot">
+                                            <span>등록한 {column.label} 없음</span>
+                                            <Link className="btn pf-btn" to="/p/documents">+ {column.upload}</Link>
+                                        </div>
+                                    ) : items.map(option => {
+                                        const on = selected.includes(option.versionId);
+                                        const [statusLabel, statusClass] = PARSE_LABEL[option.parseStatus] ?? ['상태 확인 필요', 'b-gray'];
+
+                                        return (
+                                            <label
+                                                key={option.versionId}
+                                                className={`pf-opt${on ? ' on' : ''}${option.ready ? '' : ' off'}`}
+                                            >
+                                                <input
+                                                    type={column.multi ? 'checkbox' : 'radio'}
+                                                    name={`pick-${column.type}`}
+                                                    checked={on}
+                                                    disabled={!option.ready}
+                                                    onChange={event => toggle(column, option, event.target.checked)}
+                                                />
+                                                <span className="t">
+                                                    <b>{option.label}</b>
+                                                    {option.sub && <small>{option.sub}</small>}
+                                                </span>
+                                                {!option.ready && <span className={`badge ${statusClass}`}>{statusLabel}</span>}
+                                            </label>
+                                        );
+                                    })}
+                                </fieldset>
+                            </div>
+                        );
+                    })}
+                </div>
+            )}
+
+            <div className="pf-dock">
+                <div className="sum" aria-live="polite">
+                    <b>{picked.length ? `${picked.length}개 선택` : '고른 자료 없음'}</b>
+                    {picked.length > 0 && <div>{picked.map(option => option.label).join(' · ')}</div>}
+                </div>
+                <Link to="/p/documents" className="btn ghost">내 자료 관리</Link>
+                <button type="button" className="btn go" disabled={!picked.length} onClick={start}>
+                    추천 받기 →
+                </button>
+            </div>
+        </div>
+    );
+}
+
+// P08 · 공고 추천 2단계: 추천 결과
+export function RecommendOutcome() {
+    const { state } = useLocation();
+    const versionIds = state?.versionIds;
+    const [recommendation, setRecommendation] = useState(null);
+    const [error, setError] = useState('');
+    const [attempt, setAttempt] = useState(0);
+    // 개발 모드(StrictMode)에서 같은 추천 요청이 두 번 저장되지 않게 막는다.
+    const requested = useRef(-1);
+
+    useEffect(() => {
+        if (!versionIds?.length || requested.current === attempt) return;
+        requested.current = attempt;
+
+        setRecommendation(null);
+        setError('');
+        recommendPostings(versionIds)
+            .then(setRecommendation)
+            .catch(failure => setError(failure.message || '공고 추천을 완료하지 못했어요.'));
+    }, [versionIds, attempt]);
+
+    if (!versionIds?.length) return <Navigate to="/p/recommend" replace />;
+
+    const results = recommendation?.results ?? [];
+
+    return (
+        <div className="pf-result">
+            <Steps current={2} />
+            <div className="row" style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
+                <h1 className="pf-h1" style={{ fontSize: 28 }}>
+                    추천 공고
+                    {recommendation && (
+                        <span style={{ fontSize: 18, color: '#5f6c79', fontWeight: 500 }}> {results.length}건</span>
                     )}
-                    {recommendation.results.map(posting => (
-                        <PostingRow key={posting.postingId} posting={posting} recommended />
+                </h1>
+                <span className="spacer" />
+                <Link to="/p/recommend" className="pf-link">자료 다시 고르기</Link>
+            </div>
+
+            <div className="pf-picked" aria-label="고른 자료">
+                {(state.picked ?? []).map(item => (
+                    <span key={item.type + item.label}><i>{item.type}</i>{item.label}</span>
+                ))}
+            </div>
+
+            {!recommendation && !error && <Waiting />}
+
+            {error && (
+                <div className="pf-card" role="alert" style={{ marginTop: 20 }}>
+                    <p style={{ marginTop: 0 }}>{error}</p>
+                    <button type="button" className="btn" onClick={() => setAttempt(value => value + 1)}>
+                        다시 시도
+                    </button>
+                </div>
+            )}
+
+            {recommendation && results.length === 0 && (
+                <div className="pf-card empty" style={{ marginTop: 20 }}>추천할 게시 공고가 없어요.</div>
+            )}
+
+            {results.length > 0 && (
+                <section className="pf-recs" aria-label="추천 결과, 매칭률 높은 순">
+                    {results.map((posting, index) => (
+                        <RecommendCard key={posting.postingId} posting={posting} index={index} />
                     ))}
                 </section>
             )}
+        </div>
+    );
+}
 
-            <section className="card" style={{ marginTop: 16 }}>
-                <CardHead title="게시 중인 공고" />
-                <PublishedPostings />
-            </section>
-        </>
+function Steps({ current }) {
+    const step = (number, label) => (
+        <li className={number <= current ? 'on' : ''} aria-current={number === current ? 'step' : undefined}>
+            <span className="dot">
+                {number < current ? (
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
+                ) : number}
+            </span>
+            {label}
+        </li>
+    );
+
+    return (
+        <ol className="pf-steps" aria-label="추천 단계">
+            {step(1, '자료 고르기')}
+            <li aria-hidden="true" className={`line${current > 1 ? ' on' : ''}`} />
+            {step(2, '추천 결과')}
+        </ol>
+    );
+}
+
+function Waiting() {
+    return (
+        <div className="pf-recs">
+            <div className="pf-wait" role="status" aria-live="polite">
+                <span className="pf-pulse" aria-hidden="true"><i /><i /><i /></span>
+                <b>게시 중인 공고와 비교하고 있어요</b>
+            </div>
+            {[1, 0.8, 0.6, 0.4].map((opacity, index) => (
+                <div key={opacity} className="pf-skel" aria-hidden="true" style={{ opacity, '--d': `${index * 0.15}s` }}>
+                    <div className="sk" style={{ width: 48, height: 48, borderRadius: 10, flexShrink: 0 }} />
+                    <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                        <div className="sk" style={{ width: 90, height: 12 }} />
+                        <div className="sk" style={{ width: '55%', height: 18 }} />
+                        <div className="sk" style={{ width: '100%', height: 8, borderRadius: 4 }} />
+                    </div>
+                    <div className="sk" style={{ width: 80, height: 40, flexShrink: 0 }} />
+                    <div className="sk" style={{ width: 190, height: 44, borderRadius: 8, flexShrink: 0 }} />
+                </div>
+            ))}
+        </div>
+    );
+}
+
+const rateColor = rate => (rate == null ? '#9aa6b2' : rate >= 75 ? 'var(--green)' : rate >= 65 ? '#0873b0' : '#7a4f00');
+const barColor = rate => (rate >= 75 ? 'var(--green)' : rate >= 65 ? '#0873b0' : '#b07800');
+
+function RecommendCard({ posting, index }) {
+    const organization = posting.orgName || '기업';
+    const detailPath = '/p/postings/' + posting.postingId;
+    const rate = posting.matchRate == null ? null : Math.round(Number(posting.matchRate));
+    const best = index === 0 && rate != null;
+
+    return (
+        <article className={`pf-rec${best ? ' best' : ''}`} style={{ '--i': index }}>
+            <OrgIcon name={organization} color={best ? 'var(--navy)' : '#0873b0'} />
+            <div className="info">
+                <div className="org">
+                    {organization}
+                    {best && <span className="badge b-blue">가장 잘 맞아요</span>}
+                </div>
+                <Link to={detailPath} className="title">{posting.title}</Link>
+                {rate == null ? (
+                    <div className="meter">평가할 요건 없음</div>
+                ) : (
+                    <div className="meter">
+                        <div role="img" aria-label={`충족 ${posting.matchedCount}, 평가 ${posting.evaluatedCount}`}>
+                            <div style={{ width: `${rate}%`, background: barColor(rate) }} />
+                        </div>
+                        충족 {posting.matchedCount} / 평가 {posting.evaluatedCount}
+                    </div>
+                )}
+            </div>
+            <div className="pct">
+                <b style={{ color: rateColor(rate) }}>{rate == null ? '–' : `${rate}%`}</b>
+                <small>매칭률</small>
+            </div>
+            <div className="acts">
+                <Link className="btn" to={detailPath}>공고 보기</Link>
+                {rate != null && (
+                    <Link className={`btn${best ? ' primary pf-strong' : ''}`} to={detailPath + '?compare=1'}>근거 확인</Link>
+                )}
+            </div>
+        </article>
     );
 }
 
@@ -102,7 +389,7 @@ export function PublishedPostings({ limit }) {
     return visiblePostings.map(posting => <PostingRow key={posting.id} posting={posting} />);
 }
 
-function PostingRow({ posting, recommended = false }) {
+function PostingRow({ posting }) {
     const organization = posting.orgName || '기업';
     const detailPath = '/p/postings/' + (posting.postingId ?? posting.id);
 
@@ -114,7 +401,6 @@ function PostingRow({ posting, recommended = false }) {
                 <Link to={detailPath}><b>{posting.title}</b></Link>
             </div>
             <span className="spacer" />
-            {recommended && <Rate value={posting.matchRate} size="mid" />}
             <Link className="btn" to={detailPath + '?compare=1'}>내 자료와 비교</Link>
         </div>
     );

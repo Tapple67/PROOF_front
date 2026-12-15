@@ -682,73 +682,152 @@ function PostingEditor({ postingId }) {
     );
 }
 
-// 기존 지원자 목록을 매칭률 또는 최근 제출 순으로 표시한다.
+// 자사 공고별 지원자 목록을 매칭률 또는 최근 제출 순으로 표시한다.
 export function Applicants() {
     const nav = useNavigate();
-    const [apps] = useLoad(getApplications);
+    const [postings, setPostings] = useState(null);
+    const [postingId1, setPostingId1] = useState('');
+    const [apps, setApps] = useState(null);
+    const [error, setError] = useState('');
     const [sort, setSort] = useState('rate');
 
-    if (!apps) return null;
+    // 자사 공고 목록 조회
+    useEffect(() => {
+        let active = true;
 
-    const list = [...apps].sort((a, b) =>
-        sort === 'rate' ? b.matchRate - a.matchRate : b.submittedAt.localeCompare(a.submittedAt),
+        getCompanyPostings()
+            .then(items => {
+                if (active) setPostings(items);
+            })
+            .catch(err => {
+                if (active) setError(err.message);
+            });
+
+        return () => { active = false; };
+    }, []);
+
+    // 선택한 공고의 지원자 목록 조회
+    useEffect(() => {
+        if (!postingId1) return;
+
+        let active = true;
+
+        getPostingApplications(postingId1)
+            .then(items => {
+                if (active) setApps(items);
+            })
+            .catch(err => {
+                if (active) setError(err.message);
+            });
+
+        return () => { active = false; };
+    }, [postingId1]);
+
+    // 매칭률 또는 최근 제출 순으로 정렬
+    const list = [...(apps ?? [])].sort((a, b) =>
+        sort === 'rate'
+            ? (b.matchRate ?? -1) - (a.matchRate ?? -1)
+            : b.submittedAt.localeCompare(a.submittedAt)
     );
 
     return (
         <>
             <PageHead
-                title="지원자 · 신입 백엔드 개발자"
-                desc="제출 당시 매칭률과 누락된 요건을 한눈에 봐요. 행을 누르면 제출본과 근거가 열려요."
+                title="지원자 목록"
+                desc="제출 당시 매칭률과 누락된 요건을 한눈에 봐요."
             />
 
+            <div className="field">
+                <select
+                    className="input"
+                    value={postingId1}
+                    onChange={e => {
+                        setPostingId1(e.target.value);
+                        setApps(null);
+                        setError('');
+                    }}
+                >
+                    <option value="">공고를 선택해 주세요.</option>
+                    {postings?.map(posting => (
+                        <option key={posting.id} value={posting.id}>
+                            {posting.title}
+                        </option>
+                    ))}
+                </select>
+            </div>
+
             <div className="tabs">
-                <button className={`tab ${sort === 'rate' ? 'on' : ''}`} onClick={() => setSort('rate')}>
+                <button className={`tab ${sort === 'rate' ? 'on' : ''}`}
+                    onClick={() => setSort('rate')}>
                     매칭률 높은 순
                 </button>
-                <button className={`tab ${sort === 'date' ? 'on' : ''}`} onClick={() => setSort('date')}>
+                <button className={`tab ${sort === 'date' ? 'on' : ''}`}
+                    onClick={() => setSort('date')}>
                     최근 지원 순
                 </button>
             </div>
 
             <div className="card">
-                <table className="table">
-                    <thead>
-                        <tr>
-                            <th>지원자</th><th>제출일시</th><th>매칭률</th>
-                            <th>충족</th><th>누락 요건</th><th>상태</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {list.map(app => (
-                            <tr
-                                key={app.applicationId}
-                                className="click"
-                                onClick={() => nav(`/c/applications/${app.applicationId}`)}
-                            >
-                                <td><b>{app.userName}</b></td>
-                                <td>{app.submittedAt}</td>
-                                <td>
-                                    <b style={{ color: app.matchRate >= 75 ? 'var(--green)' : 'var(--blue)' }}>
-                                        {app.matchRate}%
-                                    </b>
-                                </td>
-                                <td>{app.matched} / {app.evaluated}</td>
-                                <td className="small">
-                                    {app.notFound.map(name => (
-                                        <span key={name} className="badge b-red" style={{ marginRight: 4 }}>
-                                            {name}
-                                        </span>
-                                    ))}
-                                </td>
-                                <td>
-                                    <span className={`badge ${STATUS[app.status][1]}`}>
-                                        {STATUS[app.status][0]}
-                                    </span>
-                                </td>
+                {error ? (
+                    <div className="empty" role="alert">{error}</div>
+                ) : !postings || (postingId1 && !apps) ? (
+                    <div className="empty">불러오는 중이에요.</div>
+                ) : postings.length === 0 ? (
+                    <div className="empty">등록한 공고가 없습니다.</div>
+                ) : !postingId1 ? (
+                    <div className="empty">공고를 선택해 주세요.</div>
+                ) : apps.length === 0 ? (
+                    <div className="empty">해당 공고에 지원한 지원자가 없습니다.</div>
+                ) : (
+                    <table className="table">
+                        <thead>
+                            <tr>
+                                <th>지원자</th>
+                                <th>제출일시</th>
+                                <th>매칭률</th>
+                                <th>충족</th>
+                                <th>누락 요건</th>
+                                <th>상태</th>
                             </tr>
-                        ))}
-                    </tbody>
-                </table>
+                        </thead>
+                        <tbody>
+                            {list.map(app => (
+                                <tr
+                                    key={app.applicationId}
+                                    className="click"
+                                    onClick={() => nav(`/c/applications/${app.applicationId}`)}
+                                >
+                                    <td><b>{app.applicantName}</b></td>
+                                    <td>{app.submittedAt.replace('T', ' ').slice(0, 16)}</td>
+                                    <td>
+                                        <b style={{ color: app.matchRate >= 75 ? 'var(--green)' : 'var(--blue)' }}>
+                                            {app.matchRate != null ? `${app.matchRate}%` : '—'}
+                                        </b>
+                                    </td>
+                                    <td>
+                                        {app.matched != null && app.evaluated != null
+                                            ? `${app.matched} / ${app.evaluated}`
+                                            : '—'}
+                                    </td>
+                                    <td className="small">
+                                        {app.notFound?.length
+                                            ? app.notFound.map((name, index) => (
+                                                <span key={index} className="badge b-red" style={{ marginRight: 4 }}>
+                                                    {name}
+                                                </span>
+                                            ))
+                                            : '—'}
+                                    </td>
+                                    <td>
+                                        <span className={`badge ${STATUS[app.status][1]}`}>
+                                            {STATUS[app.status][0]}
+                                        </span>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                )}
             </div>
         </>
     );

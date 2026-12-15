@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { getAnalysis, getApplications, getPostingApplications, setApplicationStatus, signUpCompany, verifyBusiness } from '../../api/api';
+import { getAnalysis, getApplications, getPostingApplications, setApplicationStatus, readRegCert, signUpCompany, verifyBusiness } from '../../api/api';
 import {
     createPosting,
     deletePosting,
@@ -72,6 +72,18 @@ const VERIFY_RESULT = {
 // 국세청 확인에 쓰는 칸 — 값이 바뀌면 확인을 다시 받아야 한다
 const VERIFY_KEYS = ['businessRegNo', 'representativeName', 'openDate'];
 
+// 등록증에서 읽어 채우는 칸
+const OCR_KEYS = ['companyName', ...VERIFY_KEYS];
+
+// 등록증 읽기 상태별 안내
+const OCR_MESSAGE = {
+    reading: { color: 'var(--ink-2)', text: '등록증을 읽는 중이에요…' },
+    filled: { color: 'var(--green)', text: '등록증에서 읽은 값을 채웠어요. 등록증과 같은지 꼭 확인해 주세요.' },
+    empty: { color: 'var(--ink-2)', text: '등록증을 읽지 못했어요. 아래 칸을 직접 입력해 주세요.' },
+};
+
+const REG_CERT_TYPES = ['pdf', 'jpg', 'jpeg', 'png'];
+
 // 사업자등록증 정보를 국세청에서 확인한 뒤 기업 가입을 신청한다.
 export function CompanySignup() {
     const nav = useNavigate();
@@ -91,12 +103,44 @@ export function CompanySignup() {
     const [done, setDone] = useState(null);
     // 국세청 확인: null(아직) · 'checking' · VALID · INVALID · UNAVAILABLE
     const [verify, setVerify] = useState(null);
+    // 등록증 읽기: null(아직) · 'reading' · 'filled' · 'empty'
+    const [ocr, setOcr] = useState(null);
+    // 읽는 중에 파일을 바꾸면 앞 파일의 결과는 버린다
+    const ocrRequest = useRef(0);
 
     const set = key => event => {
         const value = key === 'businessRegNo' ? formatRegNo(event.target.value) : event.target.value;
         setForm({ ...form, [key]: value });
         if (VERIFY_KEYS.includes(key)) setVerify(null);
     };
+
+    // 파일을 고르면 AI가 등록증을 읽어 빈칸을 채운다. 못 읽은 칸은 그대로 둔다
+    async function selectFile(event) {
+        const selected = event.target.files[0] || null;
+        setFile(selected);
+        setOcr(null);
+        const ext = selected?.name.split('.').pop().toLowerCase();
+        if (!selected || selected.size > MAX_FILE || !REG_CERT_TYPES.includes(ext)) return;
+
+        const requestNo = ++ocrRequest.current;
+        setOcr('reading');
+        let read = {};
+        try {
+            read = await readRegCert(selected);
+        } catch {
+            // 읽기 실패는 직접 입력하면 되므로 오류로 보여 주지 않는다
+        }
+        if (requestNo !== ocrRequest.current) return;
+
+        const values = Object.fromEntries(OCR_KEYS.filter(key => read?.[key]).map(key => [key, read[key]]));
+        if (Object.keys(values).length === 0) {
+            setOcr('empty');
+            return;
+        }
+        setForm(prev => ({ ...prev, ...values }));
+        if (VERIFY_KEYS.some(key => key in values)) setVerify(null);
+        setOcr('filled');
+    }
 
     const canVerify = VERIFY_KEYS.every(key => form[key].trim()) && verify !== 'checking';
     const canSubmit = verify === 'VALID' || verify === 'UNAVAILABLE';
@@ -200,8 +244,15 @@ export function CompanySignup() {
                                 type="file"
                                 name="regCertFile"
                                 accept=".pdf,.jpg,.jpeg,.png"
-                                onChange={event => setFile(event.target.files[0] || null)}
+                                onChange={selectFile}
                             />
+                            <p
+                                role="status"
+                                className="small"
+                                style={{ color: OCR_MESSAGE[ocr]?.color ?? 'var(--ink-3)', marginTop: 6 }}
+                            >
+                                {OCR_MESSAGE[ocr]?.text ?? '등록증을 올리면 회사명 · 사업자등록번호 · 대표자명 · 개업일자를 자동으로 채워요.'}
+                            </p>
                             {fieldError('regCertFile') && (
                                 <p className="small" style={{ color: 'var(--red)' }}>
                                     {fieldError('regCertFile')}

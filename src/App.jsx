@@ -7,7 +7,7 @@ import {
 } from './components/ui';
 import { Login, Signup } from './pages/Auth';
 import { Companies, Reports } from './pages/admin/Admin';
-import { CompanyHome, CompanySignup, PostingNew, Applicants } from './pages/company/Company';
+import { CompanyHome, CompanySignup, PostingNew, Applicants,Submission } from './pages/company/Company';
 import CoverLetter from './pages/personal/CoverLetter';
 import Documents from './pages/personal/Documents';
 import Home from './pages/personal/Home';
@@ -91,7 +91,7 @@ export default function App() {
                     <Route index element={<CompanyHome />} />
                     <Route path="postings/new" element={<PostingNew />} />
                     <Route path="applicants" element={<Applicants />} />
-                    <Route path="applications/:applicationId" element={<PendingScreen title="지원서 상세" />} />
+                    <Route path="applications/:applicationId" element={<Submission />} />
                 </Route>
 
                 <Route path="/a" element={<Guard role="ADMIN"><AdminLayout /></Guard>}>

@@ -111,6 +111,10 @@ export const addPdfVersion = (documentId, file) => {
 export const getPostingApplications = (postingId1) =>
     request(`/api/a1/postings/${postingId1}/applications`);
 
+// 지원서 상세 및 제출 당시 분석 결과와 요건별 근거 조회
+export const getApplicationDetail = (applicationId) =>
+    request(`/api/a1/applications/${applicationId}`);
+
 // 샘플 데이터 API
 const wait = (value, ms = 150) =>
     new Promise(resolve => setTimeout(() => resolve(structuredClone(value)), ms));

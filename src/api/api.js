@@ -101,6 +101,10 @@ export const addPdfVersion = (documentId, file) => {
     });
 };
 
+// 선택한 공고에 제출된 지원자 목록 조회
+export const getPostingApplications = (postingId1) =>
+    request(`/api/a1/postings/${postingId1}/applications`);
+
 // 샘플 데이터 API
 const wait = (value, ms = 150) =>
     new Promise(resolve => setTimeout(() => resolve(structuredClone(value)), ms));

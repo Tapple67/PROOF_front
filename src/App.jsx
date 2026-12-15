@@ -93,7 +93,7 @@ export default function App() {
                     <Route index element={<CompanyHome />} />
                     <Route path="postings/new" element={<PostingNew />} />
                     <Route path="applicants" element={<Applicants />} />
-                    <Route path="applications/:applicationId" element={<PendingScreen title="지원서 상세" />} />
+                    <Route path="applications/:applicationId" element={<Submission />} />
                 </Route>
 
                 <Route path="/a" element={<Guard role="ADMIN"><AdminLayout /></Guard>}>

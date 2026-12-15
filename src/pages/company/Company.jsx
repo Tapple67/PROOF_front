@@ -1,16 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { getAnalysis, getApplications, getPostingApplications, setApplicationStatus, readRegCert, signUpCompany, verifyBusiness } from '../../api/api';
-import {
-    createPosting,
-    deletePosting,
-    getCompanyPosting,
-    getCompanyPostings,
-    updatePosting,
-} from '../../api/postingApi';
+import { getApplicationDetail, getPostingApplications, signUpCompany } from '../../api/api';
+import {createPosting, deletePosting, getCompanyPosting, getCompanyPostings, updatePosting } from '../../api/postingApi';
 import { EvidenceList } from '../../components/Evidence';
 import PostingOriginalFile from '../../components/PostingOriginalFile';
-import { CardHead, Logo, MessageSlot, PageHead, Rate, StableLabel, loginCompanyName, useLoad, useToast } from '../../components/ui';
+import { CardHead, Logo, PageHead, Rate, loginCompanyName } from '../../components/ui';
 
 const STATUS = {
     SUBMITTED: ['새 지원', 'b-gray'],
@@ -981,69 +975,72 @@ export function Applicants() {
     );
 }
 
-// 기존 지원서 제출본과 요건별 근거를 표시한다.
+// 제출 당시 분석 결과와 요건별 근거 조회
 export function Submission() {
-    const id = Number(useParams().applicationId);
-    const nav = useNavigate();
-    const [apps, reload] = useLoad(getApplications);
-    const [analysis] = useLoad(() => getAnalysis(101));
-    const [toast, show] = useToast();
+    const { applicationId } = useParams();
+    const [app, setApp] = useState(null);
+    const [error, setError] = useState('');
 
-    if (!apps || !analysis) return null;
+    // 선택한 지원서 상세 조회
+    useEffect(() => {
+        let active = true;
 
-    const app = apps.find(item => item.applicationId === id) ?? apps[0];
-    const questions = analysis.results.filter(result => result.interviewQuestion);
+        setApp(null);
+        setError('');
+
+        getApplicationDetail(applicationId)
+            .then(data => {
+                if (active) setApp(data);
+            })
+            .catch(err => {
+                if (active) setError(err.message);
+            });
+
+        return () => { active = false; };
+    }, [applicationId]);
+
+    if (error) return <div className="empty" role="alert">{error}</div>;
+    if (!app || String(app.applicationId) !== applicationId) {
+        return <div className="empty">지원서를 불러오는 중이에요.</div>;
+    }
 
     return (
         <>
             <PageHead
-                title={`${app.userName} · 제출본`}
-                desc={`신입 백엔드 개발자 · ${app.submittedAt} 제출 · 이력서 v3 · 포트폴리오 v3 · GitHub q-flow@a1b2c3d`}
+                title={`${app.applicantName} · 제출본`}
+                desc={`${app.postingTitle} · ${app.submittedAt.replace('T', ' ').slice(0, 16)} 제출`}
             >
-                <button className="btn" onClick={() => nav('/c/applicants')}>목록</button>
-                <button
-                    className="btn primary"
-                    disabled={app.status === 'INTERVIEW'}
-                    onClick={async () => {
-                        await setApplicationStatus(app.applicationId, 'INTERVIEW');
-                        reload();
-                        show('면접 제안을 보냈어요 (CO-11)');
-                    }}
-                >
-                    {app.status === 'INTERVIEW' ? '면접 제안 완료' : '면접 제안'}
-                </button>
+                <Link to="/c/applicants" className="btn">목록</Link>
             </PageHead>
 
             <div className="split left">
                 <div className="col">
                     <div className="card">
-                        <CardHead title="제출 당시 매칭률" sub={`분석 #${app.analysisId} · 지원자 화면과 같은 값`} />
-                        <div className="rate-box">
-                            <Rate value={app.matchRate} />
-                            <div className="small muted">충족 {app.matched} ÷ 평가 요건 {app.evaluated}</div>
-                        </div>
-                        <span className="badge b-blue" style={{ marginTop: 8 }}>제출본 고정</span>
-                    </div>
+                        <CardHead title="제출 당시 매칭률" sub={`분석 #${app.analysisId}`} />
 
-                    <div className="card">
-                        <CardHead title="면접 질문 준비" sub="근거가 부족한 요건 중심" />
-                        {questions.map(result => (
-                            <div key={result.requirementId} className="quote" style={{ marginBottom: 8 }}>
-                                <b>{result.interviewQuestion}</b>
-                                <div className="small muted">
-                                    {result.verdict === 'NOT_FOUND' ? '누락' : '보완 필요'}
-                                </div>
+                        <div className="rate-box">
+                            {app.matchRate != null ? <Rate value={app.matchRate} /> : '—'}
+                            <div className="small muted">
+                                충족 {app.matched ?? '—'} ÷ 평가 요건 {app.evaluated ?? '—'}
                             </div>
-                        ))}
+                        </div>
+
+                        <span className="badge b-blue" style={{ marginTop: 8 }}>
+                            제출본 고정
+                        </span>
                     </div>
                 </div>
 
                 <div className="card">
-                    <CardHead title="요건별 근거 · 원문으로 이동" sub="요건을 누르면 제출 자료의 해당 위치가 열려요" />
-                    <EvidenceList results={analysis.results} />
+                    <CardHead title="요건별 판정 및 근거" />
+
+                    {app.requirementResults.length ? (
+                        <EvidenceList results={app.requirementResults} submitted />
+                    ) : (
+                        <div className="empty">등록된 요건별 분석 결과가 없습니다.</div>
+                    )}
                 </div>
             </div>
-            {toast}
         </>
     );
 }

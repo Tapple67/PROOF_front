@@ -125,6 +125,16 @@ export const addPdfVersion = (documentId, file) => {
 export const getPostingApplications = (postingId1) =>
     request(`/api/a1/postings/${postingId1}/applications`);
 
+// 매칭 결과로 공고에 지원
+export const submitApplication = (postingId, analysisId) =>
+    request(`/api/a1/postings/${postingId}/applications`, {
+        method: 'POST',
+        body: { analysisId },
+    });
+
+// 로그인한 지원자 본인의 지원 내역 조회
+export const getMyApplications = () => request('/api/a1/my/applications');
+
 // 샘플 데이터 API
 const wait = (value, ms = 150) =>
     new Promise(resolve => setTimeout(() => resolve(structuredClone(value)), ms));
@@ -202,12 +212,6 @@ export const setAllSuggestions = (answerId, status) => {
 };
 
 export const getApplications = () => wait(db.applications);
-
-export const submitApplication = () => {
-    const application = db.applications.find(item => item.applicationId === 55);
-    application.status = 'SUBMITTED';
-    return wait(application);
-};
 
 export const setApplicationStatus = (id, status) => {
     const application = db.applications.find(item => item.applicationId === id);

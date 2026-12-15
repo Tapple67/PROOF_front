@@ -8,6 +8,8 @@ import {
 import { Login, Signup } from './pages/Auth';
 import { Companies, Reports } from './pages/admin/Admin';
 import { CompanyHome, CompanySignup, PostingNew, Applicants } from './pages/company/Company';
+import { Applications } from './pages/personal/Apply';
+import Bookmarks from './pages/personal/Bookmarks';
 import CoverLetter from './pages/personal/CoverLetter';
 import Documents from './pages/personal/Documents';
 import Home from './pages/personal/Home';
@@ -83,8 +85,8 @@ export default function App() {
                     <Route path="cover-letter" element={<CoverLetter />} />
                     <Route path="analyses/:analysisId" element={<PendingScreen title="분석 이력" />} />
                     <Route path="compare" element={<PendingScreen title="수정 전후 비교" />} />
-                    <Route path="apply/:postingId" element={<PendingScreen title="지원서 제출" />} />
-                    <Route path="applications" element={<PendingScreen title="내 지원 내역" />} />
+                    <Route path="bookmarks" element={<Bookmarks />} />
+                    <Route path="applications" element={<Applications />} />
                 </Route>
 
                 <Route path="/c" element={<Guard role="COMPANY"><CompanyLayout /></Guard>}>

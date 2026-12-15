@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { matchPostingMaterials } from '../../api/analysisApi';
-import { getAnalysis, reqOf } from '../../api/api';
+import { getAnalysis, getMyApplications, reqOf } from '../../api/api';
 import { addBookmark, getBookmarks, getPosting, removeBookmark } from '../../api/postingApi';
 import { EvidenceList, VerdictSummary } from '../../components/Evidence';
 import PostingOriginalFile from '../../components/PostingOriginalFile';
@@ -9,6 +9,7 @@ import { ReportButton } from '../../components/Report';
 import {
     CardHead, KindBadge, MessageSlot, OrgIcon, PageHead, Rate, StableLabel, VerdictBadge, useLoad, useToast,
 } from '../../components/ui';
+import ApplyDialog from './ApplyDialog';
 import PostingVersionPicker from './PostingVersionPicker';
 
 // 서버가 반환한 요건을 종류별로 표시한다.
@@ -39,6 +40,7 @@ export function PostingDetail() {
 
 function PostingDetailContent({ id, openComparison, initialVersionIds }) {
     const [posting, setPosting] = useState(null);
+    const [closed, setClosed] = useState(false);
     const [loadError, setLoadError] = useState('');
     const [bookmarked, setBookmarked] = useState(null);
     // 관심 공고 오류는 화면 아래에 잠깐 띄운다 (머리글 아래에 문구가 끼어들어 본문이 밀리지 않게)
@@ -50,6 +52,8 @@ function PostingDetailContent({ id, openComparison, initialVersionIds }) {
     const [comparison, setComparison] = useState(null);
     const [comparisonError, setComparisonError] = useState('');
     const [comparing, setComparing] = useState(false);
+    const [applied, setApplied] = useState(false);
+    const [applying, setApplying] = useState(false);
     // 개발 모드(StrictMode)에서 자동 비교 요청이 두 번 나가지 않게 막는다.
     const autoCompared = useRef(false);
 
@@ -61,7 +65,9 @@ function PostingDetailContent({ id, openComparison, initialVersionIds }) {
         // 공고 본문과 현재 버전의 요건을 조회한다.
         getPosting(id)
             .then(data => {
-                if (active) setPosting(data);
+                if (!active) return;
+                setPosting(data);
+                setClosed(Boolean(data.closeAt) && new Date(data.closeAt) < new Date());
             })
             .catch(error => {
                 if (active) setLoadError(error.message || '공고를 불러오지 못했어요.');
@@ -80,10 +86,27 @@ function PostingDetailContent({ id, openComparison, initialVersionIds }) {
                 }
             });
 
+        // 이미 지원한 공고인지 확인한다. 조회에 실패해도 중복 지원은 서버에서 막는다.
+        getMyApplications()
+            .then(items => {
+                if (active) setApplied((items ?? []).some(item => Number(item.postingId) === id));
+            })
+            .catch(() => {});
+
         return () => {
             active = false;
         };
     }, [id]);
+
+    // 매칭 결과가 있어야 지원할 수 있으므로, 없으면 자료 선택부터 안내한다.
+    function startApply() {
+        if (comparison) {
+            setApplying(true);
+            return;
+        }
+        setShowVersionPicker(true);
+        showToast(comparing ? '매칭률 계산이 끝나면 지원할 수 있어요.' : '자료를 골라 매칭률을 계산한 뒤 지원할 수 있어요.');
+    }
 
     // 서버에서 저장 또는 해제가 성공한 뒤 버튼 상태를 바꾼다.
     async function toggleBookmark() {
@@ -191,7 +214,7 @@ function changeSelectedVersions(nextIds, changedVersion) {
 
     return (
         <>
-            <div className="card row" style={{ display: 'flex', marginBottom: 20 }}>
+            <div className="card row" style={{ display: 'flex', flexWrap: 'wrap', marginBottom: 20 }}>
                 <OrgIcon name={orgName} color="var(--blue)" />
                 <div>
                     <div className="small muted">{orgName}</div>
@@ -226,8 +249,19 @@ function changeSelectedVersions(nextIds, changedVersion) {
                 <Link to={`/p/cover-letter?${feedbackParams.toString()}`} className="btn">
                     이력서 자기소개 첨삭
                 </Link>
+                {applied ? (
+                    <Link to="/p/applications" className="btn">지원 완료 · 내역 보기</Link>
+                ) : (
+                    <button type="button" className="btn primary" disabled={closed} onClick={startApply}>
+                        {closed ? '지원 마감' : '지원하기'}
+                    </button>
+                )}
                 <ReportButton targetType="POSTING" targetId={id} label="공고 신고" />
             </div>
+
+            {applying && comparison && (
+                <ApplyDialog posting={posting} comparison={comparison} onClose={() => setApplying(false)} />
+            )}
 
             {toast}
 
@@ -264,7 +298,12 @@ function changeSelectedVersions(nextIds, changedVersion) {
                             {comparing && <p role="status">선택한 자료가 공고 요건을 얼마나 충족하는지 확인하고 있어요.</p>}
                             {comparisonError && <p role="alert" style={{ color: 'var(--red)' }}>{comparisonError}</p>}
                         </MessageSlot>
-                        {comparison && <MaterialComparisonResults comparison={comparison} />}
+                        {comparison && (
+                            <MaterialComparisonResults
+                                comparison={comparison}
+                                onApply={applied || closed ? null : startApply}
+                            />
+                        )}
                     </>
                 )}
             </div>
@@ -321,7 +360,7 @@ function changeSelectedVersions(nextIds, changedVersion) {
     );
 }
 
-function MaterialComparisonResults({ comparison }) {
+function MaterialComparisonResults({ comparison, onApply }) {
     // 근거에 연결된 자료 이름과 버전 번호를 찾는다.
     const versions = new Map(
         comparison.selectedVersions.map(version => [version.versionId, version]),
@@ -333,6 +372,10 @@ function MaterialComparisonResults({ comparison }) {
             <div className="row" style={{ gap: 12, marginBottom: 16 }}>
                 <Rate value={comparison.matchRate} />
                 <span>충족 {comparison.matchedCount}개 / 평가 {comparison.evaluatedCount}개</span>
+                <span className="spacer" />
+                {onApply && (
+                    <button type="button" className="btn primary" onClick={onApply}>이 결과로 지원하기</button>
+                )}
             </div>
 
             {comparison.results.map(result => {

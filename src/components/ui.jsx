@@ -17,6 +17,7 @@ const PERSONAL_NAV = [
     ['/p/space', '경험 공간'],
     ['/p/cover-letter', '자소서 첨삭'],
     ['/p/documents', '내 자료'],
+    ['/p/bookmarks', '관심 공고'],
     ['/p/applications', '지원 내역'],
 ];
 

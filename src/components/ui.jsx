@@ -284,6 +284,30 @@ export function Rate({ value, size = 'big' }) {
     );
 }
 
+/**
+ * 안내 · 오류 문구 자리 — 문구가 없을 때도 lines줄만큼 높이를 잡아 두어, 문구가 생기거나 사라져도 아래 화면이 움직이지 않는다.
+ * 안의 문구는 role="alert" · role="status"를 그대로 붙여 쓴다.
+ */
+export function MessageSlot({ lines = 1, children, style }) {
+    return <div className="msg-slot" style={{ minHeight: lines * 18, ...style }}>{children}</div>;
+}
+
+/**
+ * 버튼 글자 — labels(바뀔 수 있는 글자 전부) 중 가장 긴 것의 폭으로 고정하고 current만 보여 준다.
+ * 예: <StableLabel labels={['저장', '저장 중…']} current={saving ? '저장 중…' : '저장'} />
+ */
+export function StableLabel({ labels, current }) {
+    return (
+        <span className="stable-label">
+            {labels.map(label => (
+                <span key={label} className={label === current ? undefined : 'off'} aria-hidden={label === current ? undefined : true}>
+                    {label}
+                </span>
+            ))}
+        </span>
+    );
+}
+
 export function OrgIcon({ name, color }) {
     return <span className="logo-sq" style={{ background: color }}>{name[0]}</span>;
 }

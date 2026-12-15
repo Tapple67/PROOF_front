@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { getDocument, getDocuments } from '../../api/api';
 import { request } from '../../api/http';
 import { getPostings } from '../../api/postingApi';
-import { CardHead, PageHead } from '../../components/ui';
+import { CardHead, MessageSlot, PageHead, StableLabel } from '../../components/ui';
 
 const FEEDBACK_ENDPOINT = '/api/v1/cover-letters/resumes';
 
@@ -209,8 +209,11 @@ function ResumeFeedbackPage({ initialPostingId, initialDocumentId, initialVersio
             <section className="card">
                 <CardHead title="첨삭할 공고와 이력서" />
 
-                {loadingChoices && <p role="status">공고와 이력서를 불러오는 중이에요.</p>}
-                {choicesError && <p role="alert">{choicesError}</p>}
+                {/* 불러오는 중 · 오류 문구가 같은 자리를 쓰므로 다 불러와도 아래 칸이 움직이지 않는다 */}
+                <MessageSlot style={{ marginBottom: 10 }}>
+                    {loadingChoices && <p role="status">공고와 이력서를 불러오는 중이에요.</p>}
+                    {choicesError && <p role="alert" style={{ color: 'var(--red)' }}>{choicesError}</p>}
+                </MessageSlot>
 
                 {!loadingChoices && !choicesError && postings.length === 0 && (
                     <p className="muted">선택할 수 있는 게시 중인 공고가 없어요.</p>
@@ -292,15 +295,16 @@ function ResumeFeedbackPage({ initialPostingId, initialDocumentId, initialVersio
                             </select>
                         </div>
 
-                        {versionsError && <p role="alert">{versionsError}</p>}
-
-                        {documentId && !loadingVersions && !versionsError
-                            && !versions.some(version => version.parseStatus === 'DONE') && (
-                            <p className="small muted">추출이 완료된 이력서 버전이 있어야 첨삭할 수 있어요.</p>
-                        )}
-
-                        {loadingText && <p role="status">추출된 자기소개를 불러오는 중이에요.</p>}
-                        {textError && <p role="alert">{textError}</p>}
+                        {/* 이력서 · 버전을 고를 때 나오는 안내를 한 자리에 모아, 바뀌어도 아래 버튼이 움직이지 않게 한다 */}
+                        <MessageSlot style={{ marginBottom: 12 }}>
+                            {versionsError && <p role="alert" style={{ color: 'var(--red)' }}>{versionsError}</p>}
+                            {!versionsError && documentId && !loadingVersions
+                                && !versions.some(version => version.parseStatus === 'DONE') && (
+                                <p className="muted">추출이 완료된 이력서 버전이 있어야 첨삭할 수 있어요.</p>
+                            )}
+                            {loadingText && <p role="status">추출된 자기소개를 불러오는 중이에요.</p>}
+                            {textError && <p role="alert" style={{ color: 'var(--red)' }}>{textError}</p>}
+                        </MessageSlot>
 
                         {resumeText && (
                             <section style={{ marginBottom: 16 }}>
@@ -312,13 +316,15 @@ function ResumeFeedbackPage({ initialPostingId, initialDocumentId, initialVersio
                         )}
 
                         <button className="btn primary" type="submit" disabled={!canSubmit}>
-                            {submitting ? '첨삭 중…' : '첨삭 받기'}
+                            <StableLabel labels={['첨삭 받기', '첨삭 중…']} current={submitting ? '첨삭 중…' : '첨삭 받기'} />
                         </button>
                     </fieldset>
                 </form>
             </section>
 
-            {feedbackError && <p role="alert">{feedbackError}</p>}
+            <MessageSlot style={{ margin: '10px 0' }}>
+                {feedbackError && <p role="alert" style={{ color: 'var(--red)' }}>{feedbackError}</p>}
+            </MessageSlot>
 
             {feedback !== null && (
                 <section className="card">

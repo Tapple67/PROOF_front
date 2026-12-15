@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { createReport } from '../api/api';
+import { MessageSlot, StableLabel } from './ui';
 
 // 신고 사유 — 대상마다 고르기 쉬운 것 몇 가지 (100자 이하)
 const REASONS = {
@@ -56,10 +57,10 @@ export function ReportButton({ targetType, targetId, label = '신고' }) {
               </select></div>
             <div className="field"><label>자세한 내용 (선택)</label>
               <textarea className="input" style={{ minHeight: 90 }} value={memo} onChange={e => setMemo(e.target.value)} maxLength={1000}/></div>
-            {error && <p role="alert" className="small" style={{ color: 'var(--red)', marginBottom: 12 }}>{error}</p>}
+            <MessageSlot style={{ marginBottom: 12 }}>{error && <p role="alert" style={{ color: 'var(--red)' }}>{error}</p>}</MessageSlot>
             <div className="row" style={{ justifyContent: 'flex-end' }}>
               <button type="button" className="btn" onClick={close}>취소</button>
-              <button className="btn danger" disabled={sending}>{sending ? '보내는 중…' : '신고하기'}</button>
+              <button className="btn danger" disabled={sending}><StableLabel labels={['신고하기', '보내는 중…']} current={sending ? '보내는 중…' : '신고하기'}/></button>
             </div>
           </>)}
         </form>

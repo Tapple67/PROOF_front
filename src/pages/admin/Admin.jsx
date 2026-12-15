@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getApplications, getCompanies, getCompanyRegCert, getQueue, getReports, handleReport, postingOf, retryAnalysis, reviewCompany } from '../../api/api';
-import { CardHead, PageHead, useLoad, useToast } from '../../components/ui';
+import { CardHead, MessageSlot, PageHead, StableLabel, useLoad, useToast } from '../../components/ui';
 const Num = ({ label, value, color, sub }) => (<div className="card"><div className="small muted">{label}</div><div className="rate mid" style={{ color }}>{value}</div>{sub && <div className="small muted">{sub}</div>}</div>);
 // A01 · 대시보드 · 운영 통계 (ADM-01)
 export function Dashboard() {
@@ -67,7 +67,7 @@ export function Companies() {
     const [note, setNote] = useState('');
     const [busy, setBusy] = useState(false);
     const [toast, show] = useToast();
-    const [cert, setCert] = useState({ loading: null, error: null }); // 등록증을 여는 중인 companyId · 실패한 줄의 오류
+    const [certLoading, setCertLoading] = useState(null); // 등록증을 여는 중인 companyId
     // 사업자등록증 보기 — 토큰을 붙여 파일을 받아 새 창에 띄운다 (<a href>로 열면 토큰이 안 붙는다).
     // 팝업 차단을 피하려고 클릭하자마자 빈 창을 먼저 열고, 파일을 받으면 그 창의 주소를 바꾼다
     const openRegCert = async (c) => {
@@ -77,7 +77,7 @@ export function Companies() {
             win.document.title = '사업자등록증';
             win.document.body.textContent = '사업자등록증을 불러오는 중…';
         }
-        setCert({ loading: c.companyId, error: null });
+        setCertLoading(c.companyId);
         try {
             const url = URL.createObjectURL(await getCompanyRegCert(c.companyId));
             if (win) {
@@ -86,10 +86,12 @@ export function Companies() {
                 window.open(url, '_blank');
             }
             setTimeout(() => URL.revokeObjectURL(url), 60_000); // 새 창이 다 읽은 뒤 해제
-            setCert({ loading: null, error: null });
         } catch (err) {
             win?.close();
-            setCert({ loading: null, error: { companyId: c.companyId, message: err.message } });
+            // 표 안에 문구를 넣으면 줄 높이가 바뀌므로 화면 아래에 잠깐 띄운다
+            show(`등록증: ${err.message}`);
+        } finally {
+            setCertLoading(null);
         }
     };
     const review = async (c, approvalStatus) => {
@@ -130,12 +132,11 @@ export function Companies() {
                 {c.reviewedAt && <div className="small muted">{fmt(c.reviewedAt)}</div>}</td>
               <td>
                 <div className="row" style={{ justifyContent: 'flex-end' }}>
-                  <button className="btn" disabled={cert.loading === c.companyId} onClick={() => openRegCert(c)}>{cert.loading === c.companyId ? '여는 중…' : '등록증'}</button>
+                  <button className="btn" disabled={certLoading === c.companyId} onClick={() => openRegCert(c)}><StableLabel labels={['등록증', '여는 중…']} current={certLoading === c.companyId ? '여는 중…' : '등록증'}/></button>
                   {c.approvalStatus === 'PENDING' && rejecting !== c.companyId && <>
                     <button className="btn danger" disabled={busy} onClick={() => { setRejecting(c.companyId); setNote(''); }}>반려</button>
                     <button className="btn primary" disabled={busy} onClick={() => review(c, 'APPROVED')}>승인</button></>}
                 </div>
-                {cert.error?.companyId === c.companyId && <p className="small" style={{ color: 'var(--red)', marginTop: 6, textAlign: 'right' }}>등록증: {cert.error.message}</p>}
                 {rejecting === c.companyId && (<div className="row" style={{ marginTop: 8, justifyContent: 'flex-end' }}>
                     <input className="input" style={{ width: 220 }} placeholder="반려 사유 (필수)" value={note} onChange={e => setNote(e.target.value)} maxLength={500}/>
                     <button className="btn" onClick={() => setRejecting(null)}>취소</button>
@@ -173,7 +174,7 @@ function ReportHandle({ report, onDone }) {
         {report.status === 'RECEIVED' && <button className="btn" disabled={busy} onClick={() => send('IN_PROGRESS')}>처리 중으로</button>}
         <button className="btn primary" disabled={busy || !note.trim()} onClick={() => send('DONE')}>처리 완료</button>
       </div>
-      {err && <p className="small" style={{ color: 'var(--red)', marginTop: 6 }}>{err}</p>}
+      <MessageSlot style={{ marginTop: 6 }}>{err && <p role="alert" style={{ color: 'var(--red)' }}>{err}</p>}</MessageSlot>
     </div>);
 }
 export function Reports() {

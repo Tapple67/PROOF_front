@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { getAnalysis, getApplications, getPostingApplications, setApplicationStatus, signUpCompany } from '../../api/api';
+import { getAnalysis, getApplications, getPostingApplications, setApplicationStatus, readRegCert, signUpCompany, verifyBusiness } from '../../api/api';
 import {
     createPosting,
     deletePosting,
@@ -10,7 +10,7 @@ import {
 } from '../../api/postingApi';
 import { EvidenceList } from '../../components/Evidence';
 import PostingOriginalFile from '../../components/PostingOriginalFile';
-import { CardHead, Logo, PageHead, Rate, loginCompanyName, useLoad, useToast } from '../../components/ui';
+import { CardHead, Logo, MessageSlot, PageHead, Rate, StableLabel, loginCompanyName, useLoad, useToast } from '../../components/ui';
 
 const STATUS = {
     SUBMITTED: ['새 지원', 'b-gray'],
@@ -45,12 +45,54 @@ const splitKeywords = value => value.split(',').map(item => item.trim()).filter(
 
 const MAX_FILE = 10 * 1024 * 1024;
 
-// 사업자등록증을 첨부해 기업 가입을 신청한다.
+// 사업자등록번호를 숫자만 남겨 123-45-67890 모양으로 맞춘다.
+const formatRegNo = value => {
+    const digits = value.replace(/\D/g, '').slice(0, 10);
+    if (digits.length <= 3) return digits;
+    if (digits.length <= 5) return `${digits.slice(0, 3)}-${digits.slice(3)}`;
+    return `${digits.slice(0, 3)}-${digits.slice(3, 5)}-${digits.slice(5)}`;
+};
+
+// 국세청 확인 결과별 안내
+const VERIFY_RESULT = {
+    VALID: {
+        color: 'var(--green)',
+        text: '국세청 확인이 끝났어요. 가입하면 바로 승인돼요.',
+    },
+    INVALID: {
+        color: 'var(--red)',
+        // 아래 문구 자리는 2줄이므로 2줄 안에 들어가게 쓴다
+        text: '국세청 기록과 달라요. 번호 · 대표자명 · 개업일자를 등록증과 비교해 주세요. 개업한 지 1~2일 안이면 잠시 뒤 다시 확인해 주세요.',
+    },
+    UNAVAILABLE: {
+        color: 'var(--ink-2)',
+        text: '지금은 국세청 확인을 할 수 없어요. 가입은 되고, 관리자가 등록증을 확인한 뒤 승인해요.',
+    },
+};
+
+// 국세청 확인에 쓰는 칸 — 값이 바뀌면 확인을 다시 받아야 한다
+const VERIFY_KEYS = ['businessRegNo', 'representativeName', 'openDate'];
+
+// 등록증에서 읽어 채우는 칸
+const OCR_KEYS = ['companyName', ...VERIFY_KEYS];
+
+// 등록증 읽기 상태별 안내
+const OCR_MESSAGE = {
+    reading: { color: 'var(--ink-2)', text: '등록증을 읽는 중이에요…' },
+    filled: { color: 'var(--green)', text: '등록증에서 읽은 값을 채웠어요. 등록증과 같은지 꼭 확인해 주세요.' },
+    empty: { color: 'var(--ink-2)', text: '등록증을 읽지 못했어요. 아래 칸을 직접 입력해 주세요.' },
+};
+
+const REG_CERT_TYPES = ['pdf', 'jpg', 'jpeg', 'png'];
+
+// 사업자등록증 정보를 국세청에서 확인한 뒤 기업 가입을 신청한다.
 export function CompanySignup() {
     const nav = useNavigate();
     const [form, setForm] = useState({
         companyName: '',
         businessRegNo: '',
+        representativeName: '',
+        openDate: '',
         industry: '',
         name: '',
         email: '',
@@ -60,8 +102,65 @@ export function CompanySignup() {
     const [error, setError] = useState(null);
     const [sending, setSending] = useState(false);
     const [done, setDone] = useState(null);
+    // 국세청 확인: null(아직) · 'checking' · VALID · INVALID · UNAVAILABLE
+    const [verify, setVerify] = useState(null);
+    // 등록증 읽기: null(아직) · 'reading' · 'filled' · 'empty'
+    const [ocr, setOcr] = useState(null);
+    // 읽는 중에 파일을 바꾸면 앞 파일의 결과는 버린다
+    const ocrRequest = useRef(0);
 
-    const set = key => event => setForm({ ...form, [key]: event.target.value });
+    const set = key => event => {
+        const value = key === 'businessRegNo' ? formatRegNo(event.target.value) : event.target.value;
+        setForm({ ...form, [key]: value });
+        if (VERIFY_KEYS.includes(key)) setVerify(null);
+    };
+
+    // 파일을 고르면 AI가 등록증을 읽어 빈칸을 채운다. 못 읽은 칸은 그대로 둔다
+    async function selectFile(event) {
+        const selected = event.target.files[0] || null;
+        setFile(selected);
+        setOcr(null);
+        const ext = selected?.name.split('.').pop().toLowerCase();
+        if (!selected || selected.size > MAX_FILE || !REG_CERT_TYPES.includes(ext)) return;
+
+        const requestNo = ++ocrRequest.current;
+        setOcr('reading');
+        let read = {};
+        try {
+            read = await readRegCert(selected);
+        } catch {
+            // 읽기 실패는 직접 입력하면 되므로 오류로 보여 주지 않는다
+        }
+        if (requestNo !== ocrRequest.current) return;
+
+        const values = Object.fromEntries(OCR_KEYS.filter(key => read?.[key]).map(key => [key, read[key]]));
+        if (Object.keys(values).length === 0) {
+            setOcr('empty');
+            return;
+        }
+        setForm(prev => ({ ...prev, ...values }));
+        if (VERIFY_KEYS.some(key => key in values)) setVerify(null);
+        setOcr('filled');
+    }
+
+    const canVerify = VERIFY_KEYS.every(key => form[key].trim()) && verify !== 'checking';
+    const canSubmit = verify === 'VALID' || verify === 'UNAVAILABLE';
+
+    async function checkBusiness() {
+        setError(null);
+        setVerify('checking');
+        try {
+            const { result } = await verifyBusiness({
+                businessRegNo: form.businessRegNo,
+                representativeName: form.representativeName.trim(),
+                openDate: form.openDate,
+            });
+            setVerify(result);
+        } catch (err) {
+            setVerify(null);
+            setError(err);
+        }
+    }
 
     async function submit(event) {
         event.preventDefault();
@@ -79,6 +178,8 @@ export function CompanySignup() {
         try {
             setDone(await signUpCompany({ ...form, regCertFile: file }));
         } catch (err) {
+            // 확인 뒤에 국세청 결과가 바뀐 경우 — 다시 확인하게 한다
+            if (err.code === 'BUSINESS_NOT_VERIFIED') setVerify('INVALID');
             setError(err);
         } finally {
             setSending(false);
@@ -97,11 +198,11 @@ export function CompanySignup() {
                 onChange={set(key)}
                 {...props}
             />
-            {fieldError(key) && (
-                <p className="small" style={{ color: 'var(--red)' }}>{fieldError(key)}</p>
-            )}
+            {fieldError(key) && <p className="field-error" title={fieldError(key)}>{fieldError(key)}</p>}
         </div>
     );
+
+    const approved = done?.approvalStatus === 'APPROVED';
 
     return (
         <div className="role-page">
@@ -109,7 +210,7 @@ export function CompanySignup() {
                 <Logo tag="기업" />
                 <h2 style={{ margin: '18px 0 4px' }}>기업 회원가입 · 인증 요청</h2>
                 <p className="small muted">
-                    사업자등록증을 확인한 뒤 관리자가 승인하면 공고를 게시할 수 있어요.
+                    사업자등록증 정보를 국세청에서 확인하면 바로 공고를 게시할 수 있어요.
                 </p>
 
                 {done ? (
@@ -117,8 +218,11 @@ export function CompanySignup() {
                         <div className="info">
                             <span className="i">✓</span>
                             <div>
-                                <b>가입 신청이 완료됐어요</b>
-                                {done.companyName} · {done.name}님, 관리자 승인 후 기업 기능을 쓸 수 있어요.
+                                <b>{approved ? '가입과 승인이 끝났어요' : '가입 신청이 완료됐어요'}</b>
+                                {done.companyName} · {done.name}님,{' '}
+                                {approved
+                                    ? '로그인하면 바로 기업 기능을 쓸 수 있어요.'
+                                    : '관리자 승인 후 기업 기능을 쓸 수 있어요.'}
                             </div>
                         </div>
                         <button
@@ -131,9 +235,65 @@ export function CompanySignup() {
                     </div>
                 ) : (
                     <form style={{ marginTop: 18 }} onSubmit={submit} noValidate>
+                        <div className="field">
+                            <label htmlFor="reg-cert">사업자등록증 (PDF · JPG · PNG, 10MB)</label>
+                            <input
+                                id="reg-cert"
+                                className="input"
+                                type="file"
+                                name="regCertFile"
+                                accept=".pdf,.jpg,.jpeg,.png"
+                                onChange={selectFile}
+                            />
+                            {/* 안내가 1줄 · 2줄로 바뀌어도 아래 칸이 움직이지 않게 2줄 자리를 잡아 둔다 */}
+                            <MessageSlot lines={2} style={{ marginTop: 6 }}>
+                                <p role="status" style={{ color: OCR_MESSAGE[ocr]?.color ?? 'var(--ink-3)' }}>
+                                    {OCR_MESSAGE[ocr]?.text ?? '등록증을 올리면 회사명 · 사업자등록번호 · 대표자명 · 개업일자를 자동으로 채워요.'}
+                                </p>
+                            </MessageSlot>
+                            {fieldError('regCertFile') && (
+                                <p className="field-error" title={fieldError('regCertFile')}>{fieldError('regCertFile')}</p>
+                            )}
+                        </div>
+
                         <div className="grid-2">
                             {field('companyName', '회사명')}
-                            {field('businessRegNo', '사업자등록번호', { placeholder: '123-45-67890' })}
+                            {field('businessRegNo', '사업자등록번호', {
+                                placeholder: '123-45-67890',
+                                inputMode: 'numeric',
+                            })}
+                        </div>
+
+                        <div className="grid-2">
+                            {field('representativeName', '대표자명', { placeholder: '등록증에 적힌 이름' })}
+                            {field('openDate', '개업일자', { type: 'date' })}
+                        </div>
+
+                        <div className="field">
+                            <button
+                                type="button"
+                                className="btn block"
+                                disabled={!canVerify}
+                                onClick={checkBusiness}
+                                // 확인이 끝나면 초록색으로 눈에 띄게
+                                style={verify === 'VALID'
+                                    ? { background: 'var(--green)', borderColor: 'var(--green)', color: '#fff' }
+                                    : undefined}
+                            >
+                                {verify === 'checking'
+                                    ? '국세청에 확인하는 중…'
+                                    : verify === 'VALID'
+                                        ? '✓ 국세청 확인 완료'
+                                        : '사업자 확인'}
+                            </button>
+                            {/* 확인 중에도 결과 자리를 비워 두어 카드 높이가 바뀌지 않게 한다 (가장 긴 결과 2줄) */}
+                            <MessageSlot lines={2} style={{ marginTop: 6 }}>
+                                {VERIFY_RESULT[verify] && (
+                                    <p role="status" style={{ color: VERIFY_RESULT[verify].color }}>
+                                        {VERIFY_RESULT[verify].text}
+                                    </p>
+                                )}
+                            </MessageSlot>
                         </div>
 
                         <div className="grid-2">
@@ -147,26 +307,11 @@ export function CompanySignup() {
                             placeholder: '8~64자, 영문 · 숫자 · 특수문자 포함',
                         })}
 
-                        <div className="field">
-                            <label htmlFor="reg-cert">사업자등록증 (PDF · JPG · PNG, 10MB)</label>
-                            <input
-                                id="reg-cert"
-                                className="input"
-                                type="file"
-                                name="regCertFile"
-                                accept=".pdf,.jpg,.jpeg,.png"
-                                onChange={event => setFile(event.target.files[0] || null)}
-                            />
-                            {fieldError('regCertFile') && (
-                                <p className="small" style={{ color: 'var(--red)' }}>
-                                    {fieldError('regCertFile')}
-                                </p>
-                            )}
-                        </div>
-
-                        {error && <p role="alert" className="small">{error.message}</p>}
-                        <button className="btn primary block" disabled={sending}>
-                            {sending ? '보내는 중…' : '인증 요청'}
+                        <MessageSlot lines={2} style={{ marginBottom: 8 }}>
+                            {error && <p role="alert" style={{ color: 'var(--red)' }}>{error.message}</p>}
+                        </MessageSlot>
+                        <button className="btn primary block" disabled={sending || !canSubmit}>
+                            {sending ? '보내는 중…' : canSubmit ? '인증 요청' : '사업자 확인 후 가입할 수 있어요'}
                         </button>
                     </form>
                 )}
@@ -186,7 +331,8 @@ export function CompanyHome() {
     const { state } = useLocation();
     const [postings, setPostings] = useState(null);
     const [loadError, setLoadError] = useState('');
-    const [deleteError, setDeleteError] = useState('');
+    // 삭제 실패는 화면 아래에 잠깐 띄운다 (목록 위에 문구가 끼어들어 표가 밀리지 않게)
+    const [toast, showToast] = useToast();
     const [deletingId, setDeletingId] = useState(null);
 
     useEffect(() => {
@@ -209,14 +355,13 @@ export function CompanyHome() {
         if (deletingId !== null) return;
         if (!window.confirm(`‘${posting.title}’ 공고를 삭제할까요?`)) return;
 
-        setDeleteError('');
         setDeletingId(posting.id);
 
         try {
             await deletePosting(posting.id);
             setPostings(items => items.filter(item => item.id !== posting.id));
         } catch (error) {
-            setDeleteError(error.message || '공고를 삭제하지 못했어요.');
+            showToast(error.message || '공고를 삭제하지 못했어요.');
         } finally {
             setDeletingId(null);
         }
@@ -229,7 +374,7 @@ export function CompanyHome() {
             </PageHead>
 
             {state?.notice && <p className="info" role="status">{state.notice}</p>}
-            {deleteError && <p className="small" role="alert">{deleteError}</p>}
+            {toast}
 
             <div className="card">
                 <CardHead title="우리 공고" />
@@ -274,7 +419,7 @@ export function CompanyHome() {
                                                     disabled={deletingId !== null}
                                                     onClick={() => removePosting(posting)}
                                                 >
-                                                    {deletingId === posting.id ? '삭제 중…' : '삭제'}
+                                                    <StableLabel labels={['삭제', '삭제 중…']} current={deletingId === posting.id ? '삭제 중…' : '삭제'} />
                                                 </button>
                                             </div>
                                         </td>
@@ -435,7 +580,7 @@ function PostingEditor({ postingId }) {
                 onChange={changeField}
                 {...props}
             />
-            {fieldError(name) && <p className="err">{fieldError(name)}</p>}
+            {fieldError(name) && <p className="err" title={fieldError(name)}>{fieldError(name)}</p>}
         </div>
     );
     const select = (name, label, choices) => (
@@ -447,7 +592,7 @@ function PostingEditor({ postingId }) {
                     <option key={choice} value={choice}>{choice}</option>
                 ))}
             </select>
-            {fieldError(name) && <p className="err">{fieldError(name)}</p>}
+            {fieldError(name) && <p className="err" title={fieldError(name)}>{fieldError(name)}</p>}
         </div>
     );
 
@@ -520,11 +665,14 @@ function PostingEditor({ postingId }) {
                 </div>
             </div>
 
-            {saveError && (
-                <p role="alert" className="small" style={{ color: 'var(--red)' }}>
-                    {saveError.message || '공고를 저장하지 못했어요.'}
-                </p>
-            )}
+            {/* 저장 오류 자리를 미리 잡아 두어 오류가 나도 아래 편집 칸이 밀리지 않게 한다 */}
+            <MessageSlot style={{ margin: '8px 0' }}>
+                {saveError && (
+                    <p role="alert" style={{ color: 'var(--red)' }}>
+                        {saveError.message || '공고를 저장하지 못했어요.'}
+                    </p>
+                )}
+            </MessageSlot>
 
             <fieldset disabled={saving} className="pf-editor" style={{ border: 0, margin: 0, padding: 0 }}>
                 <div className="main-col">
@@ -611,7 +759,7 @@ function PostingEditor({ postingId }) {
                                 value={form.sourceUrl}
                                 onChange={changeField}
                             />
-                            {fieldError('sourceUrl') && <p className="err">{fieldError('sourceUrl')}</p>}
+                            {fieldError('sourceUrl') && <p className="err" title={fieldError('sourceUrl')}>{fieldError('sourceUrl')}</p>}
                         </div>
 
                         <div className="pf-field">
@@ -640,7 +788,7 @@ function PostingEditor({ postingId }) {
                                 />
                             </div>
                             <span className="hint">최대 500자</span>
-                            {fieldError('keywords') && <p className="err">{fieldError('keywords')}</p>}
+                            {fieldError('keywords') && <p className="err" title={fieldError('keywords')}>{fieldError('keywords')}</p>}
                         </div>
 
                         <div className="pf-field">
@@ -655,7 +803,7 @@ function PostingEditor({ postingId }) {
                                 onChange={changeField}
                                 required={!attachment && !original}
                             />
-                            {fieldError('description') && <p className="err">{fieldError('description')}</p>}
+                            {fieldError('description') && <p className="err" title={fieldError('description')}>{fieldError('description')}</p>}
                         </div>
                     </section>
                 </div>

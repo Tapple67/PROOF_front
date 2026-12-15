@@ -569,3 +569,24 @@ body:has(.personal-shell) {
   .pf-rec, .pf-rec .meter > div > div, .pf-rec .pct, .pf-pulse i, .pf-skel .sk, .pf-bar > div { animation: none; }
   .pf-pulse i { opacity: 0; }
 }
+
+/* 화면 흔들림 방지 — 문구가 생기거나 버튼 글자가 바뀌어도 다른 요소의 위치 · 크기가 그대로 있게 한다 */
+/* 내용이 길어져 세로 스크롤바가 생겨도 화면이 가로로 밀리지 않게 스크롤바 자리를 항상 비워 둔다 */
+html { scrollbar-gutter: stable; }
+/* 로그인 · 가입처럼 어두운 배경 화면은 비워 둔 스크롤바 자리도 같은 색으로 (밝은 띠가 보이지 않게) */
+html:has(.role-page) { background: #0f1e2e; }
+/* 안내 · 오류 문구 자리 (MessageSlot) — 문구가 없어도 줄 수만큼 높이를 잡아 둔다 */
+.msg-slot { font-size: 12px; line-height: 18px; }
+.msg-slot > p { margin: 0; }
+/* 버튼 글자 바꾸기 (StableLabel) — 바뀔 수 있는 글자를 모두 겹쳐 두고 지금 것만 보여서, 가장 긴 글자 폭으로 고정 */
+.stable-label { display: inline-grid; }
+.stable-label > span { grid-area: 1 / 1; }
+.stable-label > span.off { visibility: hidden; }
+/* 입력칸 아래 오류 — 칸 아래 여백(18px) 안에 겹쳐 보여서 아래 칸을 밀지 않는다. 넘치는 글자는 … (마우스를 올리면 전체) */
+.field { position: relative; margin-bottom: 18px; }
+.field-error { position: absolute; left: 0; right: 0; top: calc(100% + 1px); margin: 0; font-size: 11px; line-height: 14px; color: var(--red); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-field { position: relative; }
+.pf-field .err { position: absolute; left: 0; right: 0; top: 100%; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 추천 단계 — 지금 단계만 굵게 바뀌어도 폭이 같도록 굵은 글자 폭만큼 보이지 않는 자리를 잡는다 */
+.pf-steps .label { display: inline-flex; flex-direction: column; }
+.pf-steps .label::after { content: attr(data-label); font-weight: 700; height: 0; overflow: hidden; visibility: hidden; }

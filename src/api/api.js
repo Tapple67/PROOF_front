@@ -19,6 +19,13 @@ export const signUpCompany = (form) => {
     return request('/api/v1/auth/signup/company', { method: 'POST', body: fd });
 };
 
+/** 사업자 진위확인 (국세청) → { result: VALID | INVALID | UNAVAILABLE } */
+export const verifyBusiness = ({ businessRegNo, representativeName, openDate }) =>
+    request('/api/v1/auth/signup/company/verify', {
+        method: 'POST',
+        body: { businessRegNo, representativeName, openDate },
+    });
+
 export const login = async ({ email, password }) => {
     const data = await request('/api/v1/auth/login', {
         method: 'POST',

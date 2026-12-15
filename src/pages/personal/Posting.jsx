@@ -7,7 +7,7 @@ import { EvidenceList, VerdictSummary } from '../../components/Evidence';
 import PostingOriginalFile from '../../components/PostingOriginalFile';
 import { ReportButton } from '../../components/Report';
 import {
-    CardHead, KindBadge, OrgIcon, PageHead, Rate, VerdictBadge, useLoad, useToast,
+    CardHead, KindBadge, MessageSlot, OrgIcon, PageHead, Rate, StableLabel, VerdictBadge, useLoad, useToast,
 } from '../../components/ui';
 import PostingVersionPicker from './PostingVersionPicker';
 
@@ -41,7 +41,8 @@ function PostingDetailContent({ id, openComparison, initialVersionIds }) {
     const [posting, setPosting] = useState(null);
     const [loadError, setLoadError] = useState('');
     const [bookmarked, setBookmarked] = useState(null);
-    const [bookmarkError, setBookmarkError] = useState('');
+    // 관심 공고 오류는 화면 아래에 잠깐 띄운다 (머리글 아래에 문구가 끼어들어 본문이 밀리지 않게)
+    const [toast, showToast] = useToast();
     const [savingBookmark, setSavingBookmark] = useState(false);
     const [showVersionPicker, setShowVersionPicker] = useState(openComparison);
     const [documentVersionIds, setDocumentVersionIds] = useState(initialVersionIds ?? []);
@@ -75,7 +76,7 @@ function PostingDetailContent({ id, openComparison, initialVersionIds }) {
             })
             .catch(error => {
                 if (active) {
-                    setBookmarkError(error.message || '관심 공고 상태를 불러오지 못했어요.');
+                    showToast(error.message || '관심 공고 상태를 불러오지 못했어요.');
                 }
             });
 
@@ -90,7 +91,6 @@ function PostingDetailContent({ id, openComparison, initialVersionIds }) {
 
         const nextBookmarked = !bookmarked;
         setSavingBookmark(true);
-        setBookmarkError('');
 
         try {
             if (nextBookmarked) {
@@ -100,7 +100,7 @@ function PostingDetailContent({ id, openComparison, initialVersionIds }) {
             }
             setBookmarked(nextBookmarked);
         } catch (error) {
-            setBookmarkError(error.message || '관심 공고를 변경하지 못했어요.');
+            showToast(error.message || '관심 공고를 변경하지 못했어요.');
         } finally {
             setSavingBookmark(false);
         }
@@ -206,7 +206,10 @@ function changeSelectedVersions(nextIds, changedVersion) {
                     disabled={bookmarked === null || savingBookmark}
                     aria-pressed={bookmarked === true}
                 >
-                    {savingBookmark ? '처리 중…' : bookmarked ? '관심 해제' : '관심 공고 저장'}
+                    <StableLabel
+                        labels={['관심 공고 저장', '관심 해제', '처리 중…']}
+                        current={savingBookmark ? '처리 중…' : bookmarked ? '관심 해제' : '관심 공고 저장'}
+                    />
                 </button>
                 <button
                     type="button"
@@ -215,7 +218,10 @@ function changeSelectedVersions(nextIds, changedVersion) {
                     aria-expanded={showVersionPicker}
                     aria-controls="posting-version-picker"
                 >
-                    {showVersionPicker ? '자료 선택 닫기' : '내 자료와 비교'}
+                    <StableLabel
+                        labels={['내 자료와 비교', '자료 선택 닫기']}
+                        current={showVersionPicker ? '자료 선택 닫기' : '내 자료와 비교'}
+                    />
                 </button>
                 <Link to={`/p/cover-letter?${feedbackParams.toString()}`} className="btn">
                     이력서 자기소개 첨삭
@@ -223,7 +229,7 @@ function changeSelectedVersions(nextIds, changedVersion) {
                 <ReportButton targetType="POSTING" targetId={id} label="공고 신고" />
             </div>
 
-            {bookmarkError && <p className="small" role="alert">{bookmarkError}</p>}
+            {toast}
 
             <div id="posting-version-picker" hidden={!showVersionPicker} style={{ marginBottom: 20 }}>
                 {showVersionPicker && (
@@ -248,13 +254,16 @@ function changeSelectedVersions(nextIds, changedVersion) {
                                     disabled={comparing || documentVersionIds.length === 0}
                                     style={{ marginTop: 12 }}
                                 >
-                                    {comparing ? '매칭률 계산 중…' : '매칭률 계산'}
+                                    <StableLabel labels={['매칭률 계산', '매칭률 계산 중…']} current={comparing ? '매칭률 계산 중…' : '매칭률 계산'} />
                                 </button>
                             </fieldset>
                         </form>
 
-                        {comparing && <p role="status">선택한 자료가 공고 요건을 얼마나 충족하는지 확인하고 있어요.</p>}
-                        {comparisonError && <p role="alert">{comparisonError}</p>}
+                        {/* 계산 중 안내와 오류가 같은 자리를 쓰므로 바뀌어도 결과 위치가 그대로다 */}
+                        <MessageSlot style={{ margin: '10px 0' }}>
+                            {comparing && <p role="status">선택한 자료가 공고 요건을 얼마나 충족하는지 확인하고 있어요.</p>}
+                            {comparisonError && <p role="alert" style={{ color: 'var(--red)' }}>{comparisonError}</p>}
+                        </MessageSlot>
                         {comparison && <MaterialComparisonResults comparison={comparison} />}
                     </>
                 )}

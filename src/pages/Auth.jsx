@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { GOOGLE_LOGIN_URL, login, logout, signUp } from '../api/api';
-import { HOME_BY_ROLE, Logo, setRole } from '../components/ui';
+import { HOME_BY_ROLE, Logo, MessageSlot, StableLabel, setRole } from '../components/ui';
 // 소셜 로그인에 실패하면 백엔드가 /login?error=코드 로 돌려보낸다
 const SOCIAL_ERROR = {
     EMAIL_DUPLICATED: '이미 가입된 이메일이에요. 이메일과 비밀번호로 로그인해 주세요.',
@@ -60,11 +60,12 @@ export function Login() {
     return (<div className="role-page"><form className="card" style={{ width: 420, padding: 36 }} onSubmit={submit} noValidate>
       <div style={{ textAlign: 'center', marginBottom: 24 }}><Logo /><p className="muted small">내 경험으로 공고를 준비해요</p></div>
       <div className="field"><label>이메일</label><input className="input" type="email" name="email" value={email} onChange={e => setEmail(e.target.value)}/>
-        {fieldError('email') && <p className="small" style={{ color: 'var(--red)', marginTop: 4 }}>{fieldError('email')}</p>}</div>
+        {fieldError('email') && <p className="field-error" title={fieldError('email')}>{fieldError('email')}</p>}</div>
       <div className="field"><label>비밀번호</label><input className="input" type="password" name="password" value={pw} onChange={e => setPw(e.target.value)}/>
-        {fieldError('password') && <p className="small" style={{ color: 'var(--red)', marginTop: 4 }}>{fieldError('password')}</p>}</div>
-      {message && <p role="alert" className="small" style={{ color: 'var(--red)', marginBottom: 12 }}>{message}</p>}
-      <button className="btn primary block" disabled={sending}>{sending ? '로그인 중…' : '로그인'}</button>
+        {fieldError('password') && <p className="field-error" title={fieldError('password')}>{fieldError('password')}</p>}</div>
+      {/* 오류 문구 자리를 미리 잡아 두어 로그인 버튼이 움직이지 않게 한다 (가장 긴 문구 2줄) */}
+      <MessageSlot lines={2} style={{ marginBottom: 12 }}>{message && <p role="alert" style={{ color: 'var(--red)' }}>{message}</p>}</MessageSlot>
+      <button className="btn primary block" disabled={sending}><StableLabel labels={['로그인', '로그인 중…']} current={sending ? '로그인 중…' : '로그인'} /></button>
       {/* 화면 안에서 요청하는 게 아니라 브라우저가 구글로 이동해야 해서 Link · fetch가 아닌 a를 쓴다 */}
       <a className="btn block" href={GOOGLE_LOGIN_URL} style={{ marginTop: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}><GoogleLogo />Google로 로그인</a>
       <div className="row small" style={{ marginTop: 14, justifyContent: 'center' }}>
@@ -107,10 +108,10 @@ export function Signup() {
           <label>{FIELD_LABEL[k]}</label>
           <input className="input" name={k} type={k === 'password' ? 'password' : k === 'email' ? 'email' : 'text'} value={form[k]} onChange={set(k)}
             placeholder={k === 'password' ? '8~64자, 영문 · 숫자 · 특수문자 포함' : ''}/>
-          {fieldError(k) && <p className="small" style={{ color: 'var(--red)', marginTop: 4 }}>{fieldError(k)}</p>}
+          {fieldError(k) && <p className="field-error" title={fieldError(k)}>{fieldError(k)}</p>}
         </div>))}
-      {error && <p role="alert" className="small" style={{ color: 'var(--red)', marginBottom: 12 }}>{error.message}</p>}
-      <button className="btn primary block" disabled={sending}>{sending ? '가입 중…' : '가입하기'}</button>
+      <MessageSlot style={{ marginBottom: 12 }}>{error && <p role="alert" style={{ color: 'var(--red)' }}>{error.message}</p>}</MessageSlot>
+      <button className="btn primary block" disabled={sending}><StableLabel labels={['가입하기', '가입 중…']} current={sending ? '가입 중…' : '가입하기'} /></button>
       <div className="row small" style={{ marginTop: 14, justifyContent: 'center' }}>
         <Link to="/login" className="muted">로그인</Link><span className="muted">·</span><Link to="/c/signup" className="muted">기업 회원가입</Link>
       </div>

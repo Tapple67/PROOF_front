@@ -10,7 +10,7 @@ import {
 } from '../../api/postingApi';
 import { EvidenceList } from '../../components/Evidence';
 import PostingOriginalFile from '../../components/PostingOriginalFile';
-import { CardHead, Logo, PageHead, Rate, loginCompanyName, useLoad, useToast } from '../../components/ui';
+import { CardHead, Logo, MessageSlot, PageHead, Rate, StableLabel, loginCompanyName, useLoad, useToast } from '../../components/ui';
 
 const STATUS = {
     SUBMITTED: ['새 지원', 'b-gray'],
@@ -61,7 +61,8 @@ const VERIFY_RESULT = {
     },
     INVALID: {
         color: 'var(--red)',
-        text: '국세청 기록과 달라요. 사업자등록번호 · 대표자명 · 개업일자를 등록증과 다시 비교해 주세요. 개업한 지 1~2일 안이라면 잠시 뒤 다시 확인해 주세요.',
+        // 아래 문구 자리는 2줄이므로 2줄 안에 들어가게 쓴다
+        text: '국세청 기록과 달라요. 번호 · 대표자명 · 개업일자를 등록증과 비교해 주세요. 개업한 지 1~2일 안이면 잠시 뒤 다시 확인해 주세요.',
     },
     UNAVAILABLE: {
         color: 'var(--ink-2)',
@@ -197,9 +198,7 @@ export function CompanySignup() {
                 onChange={set(key)}
                 {...props}
             />
-            {fieldError(key) && (
-                <p className="small" style={{ color: 'var(--red)' }}>{fieldError(key)}</p>
-            )}
+            {fieldError(key) && <p className="field-error" title={fieldError(key)}>{fieldError(key)}</p>}
         </div>
     );
 
@@ -246,17 +245,14 @@ export function CompanySignup() {
                                 accept=".pdf,.jpg,.jpeg,.png"
                                 onChange={selectFile}
                             />
-                            <p
-                                role="status"
-                                className="small"
-                                style={{ color: OCR_MESSAGE[ocr]?.color ?? 'var(--ink-3)', marginTop: 6 }}
-                            >
-                                {OCR_MESSAGE[ocr]?.text ?? '등록증을 올리면 회사명 · 사업자등록번호 · 대표자명 · 개업일자를 자동으로 채워요.'}
-                            </p>
-                            {fieldError('regCertFile') && (
-                                <p className="small" style={{ color: 'var(--red)' }}>
-                                    {fieldError('regCertFile')}
+                            {/* 안내가 1줄 · 2줄로 바뀌어도 아래 칸이 움직이지 않게 2줄 자리를 잡아 둔다 */}
+                            <MessageSlot lines={2} style={{ marginTop: 6 }}>
+                                <p role="status" style={{ color: OCR_MESSAGE[ocr]?.color ?? 'var(--ink-3)' }}>
+                                    {OCR_MESSAGE[ocr]?.text ?? '등록증을 올리면 회사명 · 사업자등록번호 · 대표자명 · 개업일자를 자동으로 채워요.'}
                                 </p>
+                            </MessageSlot>
+                            {fieldError('regCertFile') && (
+                                <p className="field-error" title={fieldError('regCertFile')}>{fieldError('regCertFile')}</p>
                             )}
                         </div>
 
@@ -279,6 +275,10 @@ export function CompanySignup() {
                                 className="btn block"
                                 disabled={!canVerify}
                                 onClick={checkBusiness}
+                                // 확인이 끝나면 초록색으로 눈에 띄게
+                                style={verify === 'VALID'
+                                    ? { background: 'var(--green)', borderColor: 'var(--green)', color: '#fff' }
+                                    : undefined}
                             >
                                 {verify === 'checking'
                                     ? '국세청에 확인하는 중…'
@@ -286,15 +286,14 @@ export function CompanySignup() {
                                         ? '✓ 국세청 확인 완료'
                                         : '사업자 확인'}
                             </button>
-                            {VERIFY_RESULT[verify] && (
-                                <p
-                                    role="status"
-                                    className="small"
-                                    style={{ color: VERIFY_RESULT[verify].color, marginTop: 6 }}
-                                >
-                                    {VERIFY_RESULT[verify].text}
-                                </p>
-                            )}
+                            {/* 확인 중에도 결과 자리를 비워 두어 카드 높이가 바뀌지 않게 한다 (가장 긴 결과 2줄) */}
+                            <MessageSlot lines={2} style={{ marginTop: 6 }}>
+                                {VERIFY_RESULT[verify] && (
+                                    <p role="status" style={{ color: VERIFY_RESULT[verify].color }}>
+                                        {VERIFY_RESULT[verify].text}
+                                    </p>
+                                )}
+                            </MessageSlot>
                         </div>
 
                         <div className="grid-2">
@@ -308,7 +307,9 @@ export function CompanySignup() {
                             placeholder: '8~64자, 영문 · 숫자 · 특수문자 포함',
                         })}
 
-                        {error && <p role="alert" className="small">{error.message}</p>}
+                        <MessageSlot lines={2} style={{ marginBottom: 8 }}>
+                            {error && <p role="alert" style={{ color: 'var(--red)' }}>{error.message}</p>}
+                        </MessageSlot>
                         <button className="btn primary block" disabled={sending || !canSubmit}>
                             {sending ? '보내는 중…' : canSubmit ? '인증 요청' : '사업자 확인 후 가입할 수 있어요'}
                         </button>
@@ -330,7 +331,8 @@ export function CompanyHome() {
     const { state } = useLocation();
     const [postings, setPostings] = useState(null);
     const [loadError, setLoadError] = useState('');
-    const [deleteError, setDeleteError] = useState('');
+    // 삭제 실패는 화면 아래에 잠깐 띄운다 (목록 위에 문구가 끼어들어 표가 밀리지 않게)
+    const [toast, showToast] = useToast();
     const [deletingId, setDeletingId] = useState(null);
 
     useEffect(() => {
@@ -353,14 +355,13 @@ export function CompanyHome() {
         if (deletingId !== null) return;
         if (!window.confirm(`‘${posting.title}’ 공고를 삭제할까요?`)) return;
 
-        setDeleteError('');
         setDeletingId(posting.id);
 
         try {
             await deletePosting(posting.id);
             setPostings(items => items.filter(item => item.id !== posting.id));
         } catch (error) {
-            setDeleteError(error.message || '공고를 삭제하지 못했어요.');
+            showToast(error.message || '공고를 삭제하지 못했어요.');
         } finally {
             setDeletingId(null);
         }
@@ -373,7 +374,7 @@ export function CompanyHome() {
             </PageHead>
 
             {state?.notice && <p className="info" role="status">{state.notice}</p>}
-            {deleteError && <p className="small" role="alert">{deleteError}</p>}
+            {toast}
 
             <div className="card">
                 <CardHead title="우리 공고" />
@@ -418,7 +419,7 @@ export function CompanyHome() {
                                                     disabled={deletingId !== null}
                                                     onClick={() => removePosting(posting)}
                                                 >
-                                                    {deletingId === posting.id ? '삭제 중…' : '삭제'}
+                                                    <StableLabel labels={['삭제', '삭제 중…']} current={deletingId === posting.id ? '삭제 중…' : '삭제'} />
                                                 </button>
                                             </div>
                                         </td>
@@ -579,7 +580,7 @@ function PostingEditor({ postingId }) {
                 onChange={changeField}
                 {...props}
             />
-            {fieldError(name) && <p className="err">{fieldError(name)}</p>}
+            {fieldError(name) && <p className="err" title={fieldError(name)}>{fieldError(name)}</p>}
         </div>
     );
     const select = (name, label, choices) => (
@@ -591,7 +592,7 @@ function PostingEditor({ postingId }) {
                     <option key={choice} value={choice}>{choice}</option>
                 ))}
             </select>
-            {fieldError(name) && <p className="err">{fieldError(name)}</p>}
+            {fieldError(name) && <p className="err" title={fieldError(name)}>{fieldError(name)}</p>}
         </div>
     );
 
@@ -664,11 +665,14 @@ function PostingEditor({ postingId }) {
                 </div>
             </div>
 
-            {saveError && (
-                <p role="alert" className="small" style={{ color: 'var(--red)' }}>
-                    {saveError.message || '공고를 저장하지 못했어요.'}
-                </p>
-            )}
+            {/* 저장 오류 자리를 미리 잡아 두어 오류가 나도 아래 편집 칸이 밀리지 않게 한다 */}
+            <MessageSlot style={{ margin: '8px 0' }}>
+                {saveError && (
+                    <p role="alert" style={{ color: 'var(--red)' }}>
+                        {saveError.message || '공고를 저장하지 못했어요.'}
+                    </p>
+                )}
+            </MessageSlot>
 
             <fieldset disabled={saving} className="pf-editor" style={{ border: 0, margin: 0, padding: 0 }}>
                 <div className="main-col">
@@ -755,7 +759,7 @@ function PostingEditor({ postingId }) {
                                 value={form.sourceUrl}
                                 onChange={changeField}
                             />
-                            {fieldError('sourceUrl') && <p className="err">{fieldError('sourceUrl')}</p>}
+                            {fieldError('sourceUrl') && <p className="err" title={fieldError('sourceUrl')}>{fieldError('sourceUrl')}</p>}
                         </div>
 
                         <div className="pf-field">
@@ -784,7 +788,7 @@ function PostingEditor({ postingId }) {
                                 />
                             </div>
                             <span className="hint">최대 500자</span>
-                            {fieldError('keywords') && <p className="err">{fieldError('keywords')}</p>}
+                            {fieldError('keywords') && <p className="err" title={fieldError('keywords')}>{fieldError('keywords')}</p>}
                         </div>
 
                         <div className="pf-field">
@@ -799,7 +803,7 @@ function PostingEditor({ postingId }) {
                                 onChange={changeField}
                                 required={!attachment && !original}
                             />
-                            {fieldError('description') && <p className="err">{fieldError('description')}</p>}
+                            {fieldError('description') && <p className="err" title={fieldError('description')}>{fieldError('description')}</p>}
                         </div>
                     </section>
                 </div>

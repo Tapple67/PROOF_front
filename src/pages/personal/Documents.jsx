@@ -7,7 +7,7 @@ import {
     getDocuments,
 } from '../../api/api';
 import { getAccessToken, request } from '../../api/http';
-import { useToast } from '../../components/ui';
+import { MessageSlot, StableLabel, useToast } from '../../components/ui';
 
 const types = {
     RESUME: '이력서',
@@ -324,25 +324,29 @@ export default function Documents() {
                                             <b>{form.file.name}</b>
                                             <span className="small muted">{formatSize(form.file.size)}</span>
                                         </div>
-                                        {busy && (
-                                            <div className="pf-bar" role="progressbar" aria-label="업로드 중">
-                                                <div />
-                                            </div>
-                                        )}
-                                    </div>
-                                    {!busy && (
-                                        <button
-                                            type="button"
-                                            className="btn"
-                                            aria-label="파일 빼기"
-                                            onClick={() => {
-                                                setField('file', null);
-                                                if (fileInput.current) fileInput.current.value = '';
-                                            }}
+                                        {/* 진행 막대 · 빼기 버튼은 자리를 남긴 채 숨겨서, 올리기 시작해도 상자 크기가 그대로다 */}
+                                        <div
+                                            className="pf-bar"
+                                            role="progressbar"
+                                            aria-label="업로드 중"
+                                            aria-hidden={!busy}
+                                            style={{ visibility: busy ? 'visible' : 'hidden' }}
                                         >
-                                            ✕
-                                        </button>
-                                    )}
+                                            <div />
+                                        </div>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        className="btn"
+                                        aria-label="파일 빼기"
+                                        style={{ visibility: busy ? 'hidden' : 'visible' }}
+                                        onClick={() => {
+                                            setField('file', null);
+                                            if (fileInput.current) fileInput.current.value = '';
+                                        }}
+                                    >
+                                        ✕
+                                    </button>
                                 </div>
                             ) : (
                                 <label
@@ -368,11 +372,14 @@ export default function Documents() {
                             )
                         )}
 
-                        {formError && <p role="alert" className="small" style={{ color: 'var(--red)', margin: 0 }}>{formError}</p>}
+                        <MessageSlot>{formError && <p role="alert" style={{ color: 'var(--red)' }}>{formError}</p>}</MessageSlot>
 
                         <div className="row" style={{ justifyContent: 'flex-end' }}>
                             <button type="submit" className="btn primary pf-strong pf-btn">
-                                {busy ? '저장 중…' : renaming ? '수정하기' : '등록하기'}
+                                <StableLabel
+                                    labels={['등록하기', '수정하기', '저장 중…']}
+                                    current={busy ? '저장 중…' : renaming ? '수정하기' : '등록하기'}
+                                />
                             </button>
                         </div>
                     </fieldset>
@@ -398,8 +405,11 @@ export default function Documents() {
                     </div>
                 </div>
 
-                {actionError && <p role="alert">{actionError}</p>}
-                {loading && <p role="status">자료를 불러오는 중이에요.</p>}
+                {/* 처리 오류 · 불러오는 중 문구가 같은 자리를 써서, 나타나도 목록이 밀리지 않는다 */}
+                <MessageSlot style={{ marginBottom: 10 }}>
+                    {actionError && <p role="alert" style={{ color: 'var(--red)' }}>{actionError}</p>}
+                    {!actionError && loading && <p role="status">자료를 불러오는 중이에요.</p>}
+                </MessageSlot>
                 {!loading && listError && (
                     <div role="alert">
                         <p>{listError}</p>

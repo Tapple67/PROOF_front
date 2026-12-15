@@ -285,7 +285,8 @@ function Steps({ current }) {
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
                 ) : number}
             </span>
-            {label}
+            {/* 지금 단계만 굵게 바뀌어도 옆 단계가 밀리지 않게, 굵은 글자 폭을 미리 잡는다 (styles.css .pf-steps .label) */}
+            <span className="label" data-label={label}>{label}</span>
         </li>
     );
 

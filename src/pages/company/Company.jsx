@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { getAnalysis, getApplications, setApplicationStatus, signUpCompany } from '../../api/api';
+import { getAnalysis, getApplications, getPostingApplications, setApplicationStatus, signUpCompany } from '../../api/api';
 import {
     createPosting,
     deletePosting,

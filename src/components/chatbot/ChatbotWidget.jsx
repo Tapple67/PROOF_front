@@ -18,6 +18,27 @@ const MENU_PATH = {
     APPLICANTS: '/c/applicants',
 };
 
+// 지금 보는 화면 → 챗봇에 알려 줄 화면 이름 (App.jsx 라우트 기준)
+const PAGE_NAME = [
+    [/^\/p\/?$/, '홈'],
+    [/^\/p\/documents/, '내 자료'],
+    [/^\/p\/space/, '경험 공간'],
+    [/^\/p\/recommend\/progress/, '공고 추천 - 추천 진행 중'],
+    [/^\/p\/recommend\/result/, '공고 추천 - 추천 결과'],
+    [/^\/p\/recommend/, '공고 추천 - 자료 고르기'],
+    [/^\/p\/postings\/[^/]+/, '공고 상세'],
+    [/^\/p\/cover-letter/, '자소서 첨삭'],
+    [/^\/p\/applications/, '지원 내역'],
+    [/^\/c\/?$/, '채용 홈'],
+    [/^\/c\/postings\/new/, '공고 등록'],
+    [/^\/c\/applicants/, '지원자'],
+];
+
+function pageLabel(pathname) {
+    const found = PAGE_NAME.find(([pattern]) => pattern.test(pathname));
+    return found ? `${found[1]} 화면 (${pathname})` : pathname;
+}
+
 const TEXT = {
     PERSONAL: {
         eyebrow: 'PROOF HELP',
@@ -123,7 +144,7 @@ export default function ChatbotWidget({ role }) {
         setLoading(true);
 
         try {
-            const data = await sendChat({ message, history, page: location.pathname });
+            const data = await sendChat({ message, history, page: pageLabel(location.pathname) });
             setMessages(prev => [...prev, { from: 'bot', text: data.answer, menus: data.menus || [] }]);
             if (data.suggestions?.length) setSuggestions(data.suggestions);
         } catch (err) {
@@ -177,9 +198,9 @@ export default function ChatbotWidget({ role }) {
                                     <div className={`cb-bubble cb-bot${m.error ? ' cb-error' : ''}`}>
                                         {renderText(m.text)}
                                     </div>
-                                    {m.menus?.length > 0 && (
+                                    {m.menus?.some(link => MENU_PATH[link.menu] !== location.pathname) && (
                                         <div className="cb-menus">
-                                            {m.menus.map(link => (
+                                            {m.menus.filter(link => MENU_PATH[link.menu] !== location.pathname).map(link => (
                                                 <button key={link.menu} type="button" className="cb-menu" onClick={() => goTo(link.menu)}>
                                                     {link.label} 바로가기 →
                                                 </button>

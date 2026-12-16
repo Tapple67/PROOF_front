@@ -4,6 +4,7 @@ import { KIND, VERDICT, getMe, kindClass, logout, rateClass } from '../api/api';
 import { ROLE_KEY, getAccessToken, getLoginUser, setLoginUser } from '../api/http';
 import logoNavy from '../assets/logo.svg';
 import logoWhite from '../assets/logo-white.svg';
+import ChatbotWidget from './chatbot/ChatbotWidget';
 
 export const loginName = fallback => getLoginUser()?.name || fallback;
 export const loginCompanyName = fallback => getLoginUser()?.company?.name || fallback;
@@ -109,6 +110,7 @@ export function PersonalLayout() {
                 <div className="container"><Outlet /></div>
             </main>
             <Footer />
+            <ChatbotWidget role="PERSONAL" />
         </div>
     );
 }
@@ -198,6 +200,7 @@ export function CompanyLayout() {
                 <div className="container"><ApprovalBanner /><Outlet /></div>
             </main>
             <Footer />
+            <ChatbotWidget role="COMPANY" />
         </div>
     );
 }

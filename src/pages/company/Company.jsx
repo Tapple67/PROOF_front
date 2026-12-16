@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { getApplicationDetail, getPostingApplications, signUpCompany } from '../../api/api';
+import { getApplicationDetail, getPostingApplications, readRegCert, signUpCompany, verifyBusiness } from '../../api/api';
 import {createPosting, deletePosting, getCompanyPosting, getCompanyPostings, updatePosting } from '../../api/postingApi';
 import { EvidenceList } from '../../components/Evidence';
 import PostingOriginalFile from '../../components/PostingOriginalFile';
-import { CardHead, Logo, PageHead, Rate, loginCompanyName } from '../../components/ui';
+import { CardHead, Logo, MessageSlot, PageHead, Rate, StableLabel, loginCompanyName, useToast } from '../../components/ui';
 
 const STATUS = {
     SUBMITTED: ['새 지원', 'b-gray'],

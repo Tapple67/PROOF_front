@@ -7,7 +7,7 @@ import {
 } from './components/ui';
 import { Login, Signup } from './pages/Auth';
 import { Companies, Reports } from './pages/admin/Admin';
-import { CompanyHome, CompanySignup, PostingNew, Applicants } from './pages/company/Company';
+import { CompanyHome, CompanySignup, PostingNew, Applicants, Submission } from './pages/company/Company';
 import { Applications } from './pages/personal/Apply';
 import Bookmarks from './pages/personal/Bookmarks';
 import CoverLetter from './pages/personal/CoverLetter';

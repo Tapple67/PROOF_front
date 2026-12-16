@@ -125,6 +125,10 @@ export const addPdfVersion = (documentId, file) => {
 export const getPostingApplications = (postingId1) =>
     request(`/api/a1/postings/${postingId1}/applications`);
 
+// 지원서 상세 및 제출 당시 분석 결과와 요건별 근거 조회
+export const getApplicationDetail = (applicationId) =>
+    request(`/api/a1/applications/${applicationId}`);
+
 // 매칭 결과로 공고에 지원
 export const submitApplication = (postingId, analysisId) =>
     request(`/api/a1/postings/${postingId}/applications`, {

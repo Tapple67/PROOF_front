@@ -1,0 +1,213 @@
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { sendChat } from '../../api/chatApi';
+import { getLoginUser } from '../../api/http';
+import raccoonFace from '../../assets/raccoon_face.svg';
+import './chatbot.css';
+
+// 답변의 메뉴 바로가기 → 실제 화면 경로
+const MENU_PATH = {
+    RECOMMEND: '/p/recommend',
+    EXPERIENCE: '/p/space',
+    COVER_LETTER: '/p/cover-letter',
+    MY_DOCUMENTS: '/p/documents',
+    APPLICATIONS: '/p/applications',
+    COMPANY_HOME: '/c',
+    POSTING_NEW: '/c/postings/new',
+    APPLICANTS: '/c/applicants',
+};
+
+const TEXT = {
+    PERSONAL: {
+        eyebrow: 'PROOF HELP',
+        sub: '사이트 이용 방법을 안내해 드려요',
+        greeting: name => `안녕하세요, ${name}님! 공고 추천·내 자료·자소서 첨삭 사용법을 안내해 드려요.`,
+        suggestions: ['내 자료는 어떻게 올려요?', '매칭률은 어떻게 계산돼요?', '자소서 첨삭은 어떻게 해요?'],
+    },
+    COMPANY: {
+        eyebrow: 'PROOF HELP · 기업',
+        sub: '공고 등록과 지원자 확인을 도와드려요',
+        greeting: name => `안녕하세요, ${name}님! 공고 등록·지원자 확인 방법을 안내해 드려요.`,
+        suggestions: ['공고는 어떻게 등록해요?', '매칭률은 어떻게 계산돼요?', '기업 승인은 어떻게 돼요?'],
+    },
+};
+
+const MAX_HISTORY = 10;
+
+function displayName(role) {
+    const user = getLoginUser();
+    if (role === 'COMPANY') {
+        return user?.company?.name ? `${user.company.name} 담당자` : '담당자';
+    }
+    return user?.name || '회원';
+}
+
+// **굵게** 와 줄바꿈만 처리한다 (답변에 다른 마크다운은 오지 않음)
+function renderText(text) {
+    return text.split('\n').map((line, i) => (
+        <Fragment key={i}>
+            {i > 0 && <br />}
+            {line.split(/(\*\*[^*]+\*\*)/g).map((part, j) =>
+                part.startsWith('**') && part.endsWith('**') && part.length > 4
+                    ? <strong key={j}>{part.slice(2, -2)}</strong>
+                    : <Fragment key={j}>{part}</Fragment>,
+            )}
+        </Fragment>
+    ));
+}
+
+export default function ChatbotWidget({ role }) {
+    const text = TEXT[role];
+    const firstMessages = () => [{ from: 'bot', text: text.greeting(displayName(role)) }];
+
+    const [open, setOpen] = useState(false);
+    const [messages, setMessages] = useState(firstMessages);
+    const [suggestions, setSuggestions] = useState(text.suggestions);
+    const [input, setInput] = useState('');
+    const [loading, setLoading] = useState(false);
+
+    const listRef = useRef(null);
+    const inputRef = useRef(null);
+    const location = useLocation();
+    const navigate = useNavigate();
+
+    // 새 메시지가 오면 맨 아래로
+    useEffect(() => {
+        const list = listRef.current;
+        if (list) list.scrollTop = list.scrollHeight;
+    }, [messages, loading, open]);
+
+    // 열면 입력창에 커서, Esc로 닫기
+    useEffect(() => {
+        if (!open) return undefined;
+        inputRef.current?.focus();
+        const onKey = e => { if (e.key === 'Escape') setOpen(false); };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [open]);
+
+    async function ask(value) {
+        const message = value.trim();
+        if (!message || loading) return;
+
+        // 첫 인사말과 오류 안내는 대화 기록에서 뺀다
+        const history = messages
+            .slice(1)
+            .filter(m => !m.error)
+            .slice(-MAX_HISTORY)
+            .map(m => ({ role: m.from === 'user' ? 'user' : 'assistant', text: m.text }));
+
+        setMessages(prev => [...prev, { from: 'user', text: message }]);
+        setInput('');
+        setLoading(true);
+
+        try {
+            const data = await sendChat({ message, history, page: location.pathname });
+            setMessages(prev => [...prev, { from: 'bot', text: data.answer, menus: data.menus || [] }]);
+            if (data.suggestions?.length) setSuggestions(data.suggestions);
+        } catch (err) {
+            const failText = err?.status === 0
+                ? '서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.'
+                : '답변을 가져오지 못했어요. 잠시 후 다시 시도해 주세요.';
+            setMessages(prev => [...prev, { from: 'bot', text: failText, error: true }]);
+        } finally {
+            setLoading(false);
+            inputRef.current?.focus();
+        }
+    }
+
+    function reset() {
+        setMessages(firstMessages());
+        setSuggestions(text.suggestions);
+        setInput('');
+    }
+
+    function goTo(menu) {
+        const path = MENU_PATH[menu];
+        if (path) navigate(path);
+    }
+
+    return (
+        <div className="cb">
+            {open && (
+                <section className="cb-panel" role="dialog" aria-label="프루프 도우미">
+                    <header className="cb-head">
+                        <img className="cb-head-face" src={raccoonFace} alt="" />
+                        <div className="cb-head-text">
+                            <span className="cb-eyebrow">{text.eyebrow}</span>
+                            <b>프루프 도우미</b>
+                            <span className="cb-sub">{text.sub}</span>
+                        </div>
+                        <div className="cb-head-actions">
+                            <button type="button" onClick={reset} aria-label="새 대화" title="새 대화">↺</button>
+                            <button type="button" onClick={() => setOpen(false)} aria-label="닫기" title="닫기">✕</button>
+                        </div>
+                    </header>
+
+                    <div className="cb-msgs" ref={listRef} aria-live="polite">
+                        {messages.map((m, i) => (m.from === 'user' ? (
+                            <div key={i} className="cb-row cb-row-user">
+                                <div className="cb-bubble cb-user">{m.text}</div>
+                            </div>
+                        ) : (
+                            <div key={i} className="cb-row">
+                                <img className="cb-avatar" src={raccoonFace} alt="" />
+                                <div className="cb-bot-col">
+                                    <div className={`cb-bubble cb-bot${m.error ? ' cb-error' : ''}`}>
+                                        {renderText(m.text)}
+                                    </div>
+                                    {m.menus?.length > 0 && (
+                                        <div className="cb-menus">
+                                            {m.menus.map(link => (
+                                                <button key={link.menu} type="button" className="cb-menu" onClick={() => goTo(link.menu)}>
+                                                    {link.label} 바로가기 →
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        )))}
+
+                        {loading && (
+                            <div className="cb-row">
+                                <img className="cb-avatar" src={raccoonFace} alt="" />
+                                <div className="cb-bubble cb-bot cb-typing" aria-label="답변을 만들고 있어요">
+                                    <span /><span /><span />
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
+                    {suggestions.length > 0 && (
+                        <div className="cb-chips">
+                            {suggestions.map(s => (
+                                <button key={s} type="button" className="cb-chip" disabled={loading} onClick={() => ask(s)}>
+                                    {s}
+                                </button>
+                            ))}
+                        </div>
+                    )}
+
+                    <form className="cb-input" onSubmit={e => { e.preventDefault(); ask(input); }}>
+                        <input
+                            ref={inputRef}
+                            value={input}
+                            onChange={e => setInput(e.target.value)}
+                            placeholder="궁금한 점을 입력하세요"
+                            maxLength={500}
+                            aria-label="질문 입력"
+                        />
+                        <button type="submit" disabled={loading || !input.trim()}>전송</button>
+                    </form>
+                    <p className="cb-foot">PROOF 이용 안내만 답해요</p>
+                </section>
+            )}
+
+            <button type="button" className="cb-fab" onClick={() => setOpen(v => !v)} aria-expanded={open}>
+                <img src={raccoonFace} alt="" />
+                {open ? '도움말 닫기' : '도움말'}
+            </button>
+        </div>
+    );
+}

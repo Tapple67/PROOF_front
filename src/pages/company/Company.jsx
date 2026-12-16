@@ -1014,8 +1014,6 @@ export function Submission() {
                     ? { ...current, status }
                     : current
             );
-
-            showToast('검토 상태를 변경했어요.');
         } catch (err) {
             showToast(err.message);
         } finally {

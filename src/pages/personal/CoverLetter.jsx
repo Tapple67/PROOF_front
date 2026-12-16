@@ -15,10 +15,20 @@ const PARSE_STATUS_LABELS = {
 };
 
 const FEEDBACK_LABELS = {
-    missing: '누락',
-    supplement: '보완',
-    talent: '인재상',
+    supplement: ['보완', 'b-yellow'],
+    talent: ['인재상', 'b-blue'],
 };
+
+const REQUIREMENT_LABELS = {
+    REQUIRED: '필수',
+    PREFERRED: '우대',
+    TALENT: '인재상',
+};
+
+const formatDateTime = value => value.slice(0, 16).replaceAll('-', '.').replace('T', ' ');
+
+const feedbackPath = (documentId, versionId, postingId) =>
+    `${FEEDBACK_ENDPOINT}/${documentId}/versions/${versionId}/feedback?${new URLSearchParams({ postingId })}`;
 
 export default function CoverLetter() {
     const [params] = useSearchParams();
@@ -48,6 +58,7 @@ function ResumeFeedbackPage({ initialPostingId, initialDocumentId, initialVersio
     const [loadingChoices, setLoadingChoices] = useState(true);
     const [loadingVersions, setLoadingVersions] = useState(false);
     const [loadingText, setLoadingText] = useState(false);
+    const [loadingSaved, setLoadingSaved] = useState(false);
     const [submitting, setSubmitting] = useState(false);
 
     const [choicesError, setChoicesError] = useState('');
@@ -146,9 +157,33 @@ function ResumeFeedbackPage({ initialPostingId, initialDocumentId, initialVersio
         };
     }, [documentId, versionId]);
 
+    useEffect(() => {
+        if (!postingId || !documentId || !versionId) return;
+
+        let active = true;
+        setLoadingSaved(true);
+
+        // 같은 이력서 버전과 공고로 받은 첨삭이 있으면 AI에 다시 묻지 않고 보여 준다.
+        request(feedbackPath(documentId, versionId, postingId))
+            .then(saved => {
+                if (active) setFeedback(saved);
+            })
+            .catch(error => {
+                if (active) setFeedbackError(error.message || '저장된 첨삭을 불러오지 못했어요.');
+            })
+            .finally(() => {
+                if (active) setLoadingSaved(false);
+            });
+
+        return () => {
+            active = false;
+        };
+    }, [postingId, documentId, versionId]);
+
     function clearFeedback() {
         setFeedback(null);
         setFeedbackError('');
+        setLoadingSaved(false);
     }
 
     function changePosting(event) {
@@ -177,21 +212,19 @@ function ResumeFeedbackPage({ initialPostingId, initialDocumentId, initialVersio
     }
 
     const canSubmit = Boolean(postingId && documentId && versionId && resumeText.trim())
-        && !loadingText && !submitting;
+        && !loadingText && !loadingSaved && !submitting;
 
     // Spring은 저장된 원문을 읽어 선택한 공고 기준으로 첨삭을 요청한다.
     async function submitFeedback(event) {
         event.preventDefault();
         if (!canSubmit) return;
 
+        // 다시 첨삭하다 실패해도 전에 받은 결과는 화면에 남겨 둔다.
         setSubmitting(true);
-        clearFeedback();
+        setFeedbackError('');
 
         try {
-            const query = new URLSearchParams({ postingId });
-            const path = `${FEEDBACK_ENDPOINT}/${documentId}/versions/${versionId}/feedback?${query}`;
-            const result = await request(path, { method: 'POST' });
-            setFeedback(result.items ?? []);
+            setFeedback(await request(feedbackPath(documentId, versionId, postingId), { method: 'POST' }));
         } catch (error) {
             setFeedbackError(error.message || '첨삭 결과를 불러오지 못했어요.');
         } finally {
@@ -316,7 +349,10 @@ function ResumeFeedbackPage({ initialPostingId, initialDocumentId, initialVersio
                         )}
 
                         <button className="btn primary" type="submit" disabled={!canSubmit}>
-                            <StableLabel labels={['첨삭 받기', '첨삭 중…']} current={submitting ? '첨삭 중…' : '첨삭 받기'} />
+                            <StableLabel
+                                labels={['첨삭 받기', '다시 첨삭', '첨삭 중…']}
+                                current={submitting ? '첨삭 중…' : feedback ? '다시 첨삭' : '첨삭 받기'}
+                            />
                         </button>
                     </fieldset>
                 </form>
@@ -324,25 +360,89 @@ function ResumeFeedbackPage({ initialPostingId, initialDocumentId, initialVersio
 
             <MessageSlot style={{ margin: '10px 0' }}>
                 {feedbackError && <p role="alert" style={{ color: 'var(--red)' }}>{feedbackError}</p>}
+                {loadingSaved && <p role="status">저장된 첨삭을 확인하는 중이에요.</p>}
             </MessageSlot>
 
-            {feedback !== null && (
-                <section className="card">
-                    <CardHead title="공고 기준 보완점" />
-                    {feedback.length === 0 ? (
-                        <p className="muted">표시할 보완점이 없어요.</p>
-                    ) : (
-                        feedback.map((item, index) => (
-                            <div className="list-row" key={`${item.type}-${index}`}>
-                                <div>
-                                    <b>{FEEDBACK_LABELS[item.type] ?? '보완'} · {item.title}</b>
-                                    <p>{item.description}</p>
-                                </div>
+            {feedback && <FeedbackResult feedback={feedback} />}
+        </>
+    );
+}
+
+function FeedbackResult({ feedback }) {
+    const { edits, guides, missing } = feedback.result;
+
+    return (
+        <>
+            <section className="card">
+                <CardHead
+                    title={`고치면 좋은 문장 ${edits.length}개`}
+                    sub="추천 문장이 실제 경험과 맞는지 확인한 뒤, 이력서를 직접 고쳐 새 버전으로 올려 주세요."
+                    right={<span className="small muted">{formatDateTime(feedback.createdAt)} 첨삭</span>}
+                />
+                {feedback.editsKept && (
+                    <p className="small muted" role="status">
+                        이번에는 새로 고칠 문장이 없어, 전에 받은 추천 문장을 그대로 보여 드려요.
+                    </p>
+                )}
+                {edits.length === 0 && <p className="muted">고칠 문장을 찾지 못했어요.</p>}
+                {edits.map((item, index) => {
+                    const [label, color] = FEEDBACK_LABELS[item.type] ?? FEEDBACK_LABELS.supplement;
+                    return (
+                        <div className="req" key={index}>
+                            <div className="row" style={{ marginBottom: 10 }}>
+                                <span className={`badge ${color}`}>{label}</span>
+                                <b>{item.title}</b>
                             </div>
-                        ))
-                    )}
+                            {item.beforeText && (
+                                <>
+                                    <span className="small muted">{item.afterText ? '원래 문장' : '빼도 좋은 문장'}</span>
+                                    <span className="del">{item.beforeText}</span>
+                                </>
+                            )}
+                            {item.afterText && (
+                                <>
+                                    <span className="small muted">{item.beforeText ? '추천 문장' : '추가하면 좋은 문장'}</span>
+                                    <span className="add">{item.afterText}</span>
+                                </>
+                            )}
+                            <span className="small muted">{item.description}</span>
+                        </div>
+                    );
+                })}
+            </section>
+
+            {guides.length > 0 && (
+                <section className="card">
+                    <CardHead title={`설명을 더하면 좋은 요건 ${guides.length}개`} />
+                    {guides.map((guide, index) => (
+                        <div className="list-row" key={index}>
+                            <span className="badge b-yellow">{REQUIREMENT_LABELS[guide.kind] ?? '요건'}</span>
+                            <div>
+                                <b>{guide.keyword}</b>
+                                <p>{guide.feedback}</p>
+                            </div>
+                        </div>
+                    ))}
                 </section>
             )}
+
+            <section className="card">
+                <CardHead title={`자기소개에서 찾지 못한 필수 요건 ${missing.length}개`} />
+                {missing.length === 0 ? (
+                    <p className="muted">자기소개에서 빠진 필수 요건이 없어요.</p>
+                ) : (
+                    <>
+                        <div className="row" style={{ flexWrap: 'wrap' }}>
+                            {missing.map(keyword => (
+                                <span className="badge b-red" style={{ whiteSpace: 'normal' }} key={keyword}>{keyword}</span>
+                            ))}
+                        </div>
+                        <p className="small muted" style={{ marginTop: 10 }}>
+                            관련 경험이 있다면 어떤 상황에서 무엇을 했는지 추가해 보세요.
+                        </p>
+                    </>
+                )}
+            </section>
         </>
     );
 }

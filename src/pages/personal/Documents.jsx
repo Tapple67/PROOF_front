@@ -28,6 +28,11 @@ const statuses = {
 };
 
 const MAX_FILE = 10 * 1024 * 1024;
+
+// 추출 대기 중인 자료가 있으면 3초마다 확인하고, 3분 동안 변화가 없으면 멈춘다.
+const CHECK_INTERVAL = 3000;
+const MAX_CHECKS = 60;
+
 const initialForm = { title: '', docType: 'RESUME', file: null, repoUrl: '' };
 
 const formatSize = bytes => (bytes >= 1024 * 1024
@@ -72,6 +77,53 @@ export default function Documents() {
     useEffect(() => {
         loadDocuments();
     }, []);
+
+    const pendingIds = docs
+        .filter(doc => doc.latestVersion?.parseStatus === 'PENDING')
+        .map(doc => doc.latestVersion.versionId)
+        .join(',');
+    const detailId = detail?.documentId;
+    const detailPending = detail?.versions.some(version => version.parseStatus === 'PENDING') ?? false;
+
+    // 추출이 끝나면 새로고침하지 않아도 상태가 바뀌게 한다.
+    useEffect(() => {
+        // 등록·수정·삭제 중에는 멈춰서, 먼저 보낸 조회 결과가 최신 목록을 덮어쓰지 않게 한다.
+        if (busy || (!pendingIds && !detailPending)) return;
+
+        const waiting = new Set(pendingIds.split(','));
+        let active = true;
+        let checks = 0;
+        let timer = setTimeout(check, CHECK_INTERVAL);
+
+        async function check() {
+            try {
+                const [items, versions] = await Promise.all([
+                    getDocuments(),
+                    detailPending ? getDocument(detailId) : null,
+                ]);
+                if (!active) return;
+
+                setDocs(items);
+                if (versions) setDetail(versions);
+
+                const finished = items.filter(({ latestVersion }) =>
+                    waiting.has(String(latestVersion?.versionId)) && latestVersion.parseStatus !== 'PENDING');
+                const failed = finished.find(doc => doc.latestVersion.parseStatus === 'FAILED');
+                if (failed) show(`‘${failed.title}’ 내용을 추출하지 못했어요.`);
+                else if (finished.length > 0) show(`‘${finished[0].title}’ 내용 추출을 마쳤어요.`);
+            } catch {
+                // 잠깐 연결이 끊겨도 화면은 그대로 두고 다음 차례에 다시 확인한다.
+            }
+
+            checks += 1;
+            if (active && checks < MAX_CHECKS) timer = setTimeout(check, CHECK_INTERVAL);
+        }
+
+        return () => {
+            active = false;
+            clearTimeout(timer);
+        };
+    }, [busy, pendingIds, detailId, detailPending, show]);
 
     function openEditor(mode, doc = null) {
         setEditor({ mode, documentId: doc?.documentId });

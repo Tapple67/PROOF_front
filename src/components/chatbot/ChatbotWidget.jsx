@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { sendChat } from '../../api/chatApi';
 import { getLoginUser } from '../../api/http';
 import raccoonFace from '../../assets/raccoon_face.svg';
+import raccoonFull from '../../assets/raccoon_full.svg';
 import './chatbot.css';
 
 // 답변의 메뉴 바로가기 → 실제 화면 경로
@@ -22,17 +23,20 @@ const TEXT = {
         eyebrow: 'PROOF HELP',
         sub: '사이트 이용 방법을 안내해 드려요',
         greeting: name => `안녕하세요, ${name}님! 공고 추천·내 자료·자소서 첨삭 사용법을 안내해 드려요.`,
+        teaser: '자료 올리기나 매칭률이 궁금하면 물어보세요!',
         suggestions: ['내 자료는 어떻게 올려요?', '매칭률은 어떻게 계산돼요?', '자소서 첨삭은 어떻게 해요?'],
     },
     COMPANY: {
         eyebrow: 'PROOF HELP · 기업',
         sub: '공고 등록과 지원자 확인을 도와드려요',
         greeting: name => `안녕하세요, ${name}님! 공고 등록·지원자 확인 방법을 안내해 드려요.`,
+        teaser: '공고 등록이 궁금하면 물어보세요!',
         suggestions: ['공고는 어떻게 등록해요?', '매칭률은 어떻게 계산돼요?', '기업 승인은 어떻게 돼요?'],
     },
 };
 
 const MAX_HISTORY = 10;
+const TEASER_DELAY = 2500;
 
 function displayName(role) {
     const user = getLoginUser();
@@ -65,6 +69,7 @@ export default function ChatbotWidget({ role }) {
     const [suggestions, setSuggestions] = useState(text.suggestions);
     const [input, setInput] = useState('');
     const [loading, setLoading] = useState(false);
+    const [teaser, setTeaser] = useState(false);
 
     const listRef = useRef(null);
     const inputRef = useRef(null);
@@ -76,6 +81,22 @@ export default function ChatbotWidget({ role }) {
         const list = listRef.current;
         if (list) list.scrollTop = list.scrollHeight;
     }, [messages, loading, open]);
+
+    // 사이트를 열거나 새로고침하면 잠시 뒤 전신 + 말풍선을 띄운다
+    // (레이아웃에 붙어 있어서 메뉴를 옮겨 다닐 때는 다시 뜨지 않음)
+    useEffect(() => {
+        const timer = setTimeout(() => setTeaser(true), TEASER_DELAY);
+        return () => clearTimeout(timer);
+    }, []);
+
+    function hideTeaser() {
+        setTeaser(false);
+    }
+
+    function toggle() {
+        hideTeaser();
+        setOpen(v => !v);
+    }
 
     // 열면 입력창에 커서, Esc로 닫기
     useEffect(() => {
@@ -130,12 +151,12 @@ export default function ChatbotWidget({ role }) {
     return (
         <div className="cb">
             {open && (
-                <section className="cb-panel" role="dialog" aria-label="프루프 도우미">
+                <section className="cb-panel" role="dialog" aria-label="프구리">
                     <header className="cb-head">
                         <img className="cb-head-face" src={raccoonFace} alt="" />
                         <div className="cb-head-text">
                             <span className="cb-eyebrow">{text.eyebrow}</span>
-                            <b>프루프 도우미</b>
+                            <b>프구리</b>
                             <span className="cb-sub">{text.sub}</span>
                         </div>
                         <div className="cb-head-actions">
@@ -204,7 +225,22 @@ export default function ChatbotWidget({ role }) {
                 </section>
             )}
 
-            <button type="button" className="cb-fab" onClick={() => setOpen(v => !v)} aria-expanded={open}>
+            {!open && teaser && (
+                <div className="cb-teaser">
+                    <button type="button" className="cb-teaser-raccoon" onClick={toggle} aria-label="프구리에게 물어보기">
+                        <img src={raccoonFull} alt="" />
+                    </button>
+                    <div className="cb-teaser-bubble">
+                        <button type="button" className="cb-teaser-close" onClick={hideTeaser} aria-label="말풍선 닫기">✕</button>
+                        <button type="button" className="cb-teaser-body" onClick={toggle}>
+                            <b>프구리</b>
+                            <span>{text.teaser}</span>
+                        </button>
+                    </div>
+                </div>
+            )}
+
+            <button type="button" className="cb-fab" onClick={toggle} aria-expanded={open}>
                 <img src={raccoonFace} alt="" />
                 {open ? '도움말 닫기' : '도움말'}
             </button>

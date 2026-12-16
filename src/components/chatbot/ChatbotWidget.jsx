@@ -58,6 +58,7 @@ const TEXT = {
 
 const MAX_HISTORY = 10;
 const TEASER_DELAY = 2500;
+const SLOW_AFTER = 8000; // 이 시간이 지나도 답이 없으면 안내 문구를 바꾼다
 
 function displayName(role) {
     const user = getLoginUser();
@@ -91,6 +92,7 @@ export default function ChatbotWidget({ role }) {
     const [input, setInput] = useState('');
     const [loading, setLoading] = useState(false);
     const [teaser, setTeaser] = useState(false);
+    const [slow, setSlow] = useState(false);
 
     const listRef = useRef(null);
     const inputRef = useRef(null);
@@ -102,6 +104,16 @@ export default function ChatbotWidget({ role }) {
         const list = listRef.current;
         if (list) list.scrollTop = list.scrollHeight;
     }, [messages, loading, open]);
+
+    // 답이 늦어지면 로딩 문구를 바꾼다
+    useEffect(() => {
+        if (!loading) {
+            setSlow(false);
+            return undefined;
+        }
+        const timer = setTimeout(() => setSlow(true), SLOW_AFTER);
+        return () => clearTimeout(timer);
+    }, [loading]);
 
     // 사이트를 열거나 새로고침하면 잠시 뒤 전신 + 말풍선을 띄운다
     // (레이아웃에 붙어 있어서 메뉴를 옮겨 다닐 때는 다시 뜨지 않음)
@@ -214,8 +226,11 @@ export default function ChatbotWidget({ role }) {
                         {loading && (
                             <div className="cb-row">
                                 <img className="cb-avatar" src={raccoonFace} alt="" />
-                                <div className="cb-bubble cb-bot cb-typing" aria-label="답변을 만들고 있어요">
-                                    <span /><span /><span />
+                                <div className="cb-bubble cb-bot cb-typing">
+                                    <span className="cb-dots" aria-hidden="true"><span /><span /><span /></span>
+                                    <span className="cb-typing-text">
+                                        {slow ? '답이 조금 늦어지고 있어요…' : '프구리가 찾아보는 중…'}
+                                    </span>
                                 </div>
                             </div>
                         )}

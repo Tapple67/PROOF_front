@@ -129,6 +129,13 @@ export const getPostingApplications = (postingId1) =>
 export const getApplicationDetail = (applicationId) =>
     request(`/api/a1/applications/${applicationId}`);
 
+// 기업 담당자의 지원서 검토 상태 변경
+export const setApplicationStatus = (applicationId, status) =>
+    request(`/api/a1/applications/${applicationId}/status`, {
+        method: 'POST',
+        body: { status },
+    });
+    
 // 매칭 결과로 공고에 지원
 export const submitApplication = (postingId, analysisId) =>
     request(`/api/a1/postings/${postingId}/applications`, {
@@ -216,14 +223,6 @@ export const setAllSuggestions = (answerId, status) => {
 };
 
 export const getApplications = () => wait(db.applications);
-
-export const setApplicationStatus = (id, status) => {
-    const application = db.applications.find(item => item.applicationId === id);
-    if (application) {
-        application.status = status;
-    }
-    return wait(application);
-};
 
 // 쿼리 문자열 만들기 — 빈 값은 뺀다
 const query = (params = {}) => {

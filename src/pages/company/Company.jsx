@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { getApplicationDetail, getPostingApplications, readRegCert, signUpCompany, verifyBusiness } from '../../api/api';
-import {createPosting, deletePosting, getCompanyPosting, getCompanyPostings, updatePosting } from '../../api/postingApi';
+import { getApplicationDetail, getPostingApplications, readRegCert, setApplicationStatus, signUpCompany, verifyBusiness } from '../../api/api';
+import { createPosting, deletePosting, getCompanyPosting, getCompanyPostings, updatePosting } from '../../api/postingApi';
 import { EvidenceList } from '../../components/Evidence';
 import PostingOriginalFile from '../../components/PostingOriginalFile';
 import { CardHead, Logo, MessageSlot, PageHead, Rate, StableLabel, loginCompanyName, useToast } from '../../components/ui';
@@ -975,11 +975,13 @@ export function Applicants() {
     );
 }
 
-// 제출 당시 분석 결과와 요건별 근거 조회
+// 제출 당시 분석 결과와 요건별 근거 조회 및 검토 상태 변경
 export function Submission() {
     const { applicationId } = useParams();
     const [app, setApp] = useState(null);
     const [error, setError] = useState('');
+    const [saving, setSaving] = useState(false);
+    const [toast, showToast] = useToast();
 
     // 선택한 지원서 상세 조회
     useEffect(() => {
@@ -999,7 +1001,30 @@ export function Submission() {
         return () => { active = false; };
     }, [applicationId]);
 
+    // 지원서 검토 상태 변경
+    async function changeStatus(event) {
+        const status = event.target.value;
+        setSaving(true);
+
+        try {
+            await setApplicationStatus(applicationId, status);
+
+            setApp(current =>
+                current?.applicationId === app.applicationId
+                    ? { ...current, status }
+                    : current
+            );
+
+            showToast('검토 상태를 변경했어요.');
+        } catch (err) {
+            showToast(err.message);
+        } finally {
+            setSaving(false);
+        }
+    }
+
     if (error) return <div className="empty" role="alert">{error}</div>;
+
     if (!app || String(app.applicationId) !== applicationId) {
         return <div className="empty">지원서를 불러오는 중이에요.</div>;
     }
@@ -1012,6 +1037,8 @@ export function Submission() {
             >
                 <Link to="/c/applicants" className="btn">목록</Link>
             </PageHead>
+
+            {toast}
 
             <div className="split left">
                 <div className="col">
@@ -1028,6 +1055,25 @@ export function Submission() {
                         <span className="badge b-blue" style={{ marginTop: 8 }}>
                             제출본 고정
                         </span>
+                    </div>
+
+                    {/* 검토 상태 변경 */}
+                    <div className="card">
+                        <CardHead title="검토 상태" />
+
+                        <select
+                            className="input"
+                            aria-label="검토 상태"
+                            value={app.status}
+                            onChange={changeStatus}
+                            disabled={saving}
+                        >
+                            {Object.entries(STATUS).map(([value, [label]]) => (
+                                <option key={value} value={value}>
+                                    {label}
+                                </option>
+                            ))}
+                        </select>
                     </div>
                 </div>
 

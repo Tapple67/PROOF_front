@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { GITHUB_LOGIN_URL, GOOGLE_LOGIN_URL, login, logout, signUp } from '../api/api';
+import { GITHUB_LOGIN_URL, GOOGLE_LOGIN_URL, login, logout, sendEmailCode, signUp, verifyEmailCode } from '../api/api';
 import { HOME_BY_ROLE, Logo, MessageSlot, StableLabel, setRole } from '../components/ui';
 // 소셜 로그인에 실패하면 백엔드가 /login?error=코드 로 돌려보낸다
 const SOCIAL_ERROR = {
@@ -79,15 +79,39 @@ export function Login() {
       </div>
     </form></div>);
 }
-// 개인 회원가입 — 실제 백엔드로 보낸다. 성공하면 로그인 화면으로
-const FIELD_LABEL = { email: '이메일', password: '비밀번호', name: '이름' };
+// 개인 회원가입 — 이메일 인증번호를 확인한 뒤에만 가입 버튼이 켜진다. 성공하면 로그인 화면으로
+const FIELD_LABEL = { password: '비밀번호', name: '이름' };
 export function Signup() {
     const nav = useNavigate();
     const [form, setForm] = useState({ email: '', password: '', name: '' });
     const [error, setError] = useState(null);
     const [done, setDone] = useState(null);
     const [sending, setSending] = useState(false);
+    // 이메일 인증: idle → sent(번호 입력 중) → verified
+    const [mail, setMail] = useState({ step: 'idle', code: '', busy: false, error: null });
     const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+    const changeEmail = (e) => {
+        setForm({ ...form, email: e.target.value });
+        setMail({ step: 'idle', code: '', busy: false, error: null }); // 이메일을 바꾸면 인증을 다시
+    };
+    const sendCode = async () => {
+        setMail(m => ({ ...m, busy: true, error: null }));
+        try {
+            await sendEmailCode(form.email.trim());
+            setMail({ step: 'sent', code: '', busy: false, error: null });
+        } catch (err) {
+            setMail(m => ({ ...m, busy: false, error: err }));
+        }
+    };
+    const verifyCode = async () => {
+        setMail(m => ({ ...m, busy: true, error: null }));
+        try {
+            await verifyEmailCode(form.email.trim(), mail.code.trim());
+            setMail(m => ({ ...m, step: 'verified', busy: false }));
+        } catch (err) {
+            setMail(m => ({ ...m, busy: false, error: err }));
+        }
+    };
     const submit = async (e) => {
         e.preventDefault();
         setError(null);
@@ -96,11 +120,14 @@ export function Signup() {
             setDone(await signUp(form));
         } catch (err) {
             setError(err);
+            if (err.code === 'EMAIL_NOT_VERIFIED') setMail({ step: 'idle', code: '', busy: false, error: null });
         } finally {
             setSending(false);
         }
     };
     const fieldError = (k) => error?.details?.find(d => d.field === k)?.reason;
+    const mailError = mail.error?.details?.[0]?.reason ?? mail.error?.message;
+    const verified = mail.step === 'verified';
     if (done) {
         return (<div className="role-page"><div className="card" style={{ width: 420, padding: 36, textAlign: 'center' }}>
           <Logo />
@@ -110,14 +137,37 @@ export function Signup() {
     }
     return (<div className="role-page"><form className="card" style={{ width: 420, padding: 36 }} onSubmit={submit} noValidate>
       <div style={{ textAlign: 'center', marginBottom: 24 }}><Logo /><p className="muted small">개인 회원가입</p></div>
-      {['email', 'password', 'name'].map(k => (<div className="field" key={k}>
+      <div className="field">
+        <label>이메일</label>
+        <div className="row" style={{ gap: 8 }}>
+          <input className="input" name="email" type="email" value={form.email} onChange={changeEmail} readOnly={verified} style={{ flex: 1 }}/>
+          <button type="button" className="btn" onClick={sendCode} disabled={verified || mail.busy || !form.email.trim()} style={{ whiteSpace: 'nowrap' }}>
+            {mail.step === 'idle' ? '인증번호 받기' : '다시 받기'}
+          </button>
+        </div>
+        {fieldError('email') && <p className="field-error" title={fieldError('email')}>{fieldError('email')}</p>}
+      </div>
+      {mail.step === 'sent' && (<div className="field">
+        <label>인증번호</label>
+        <div className="row" style={{ gap: 8 }}>
+          <input className="input" name="code" inputMode="numeric" maxLength={6} placeholder="메일로 받은 6자리" value={mail.code}
+            onChange={e => setMail(m => ({ ...m, code: e.target.value.replace(/\D/g, '') }))} style={{ flex: 1 }}/>
+          <button type="button" className="btn" onClick={verifyCode} disabled={mail.busy || mail.code.length !== 6}>확인</button>
+        </div>
+        <p className="muted small" style={{ marginTop: 4 }}>10분 안에 입력해 주세요. 메일이 안 보이면 스팸함도 확인해 주세요.</p>
+      </div>)}
+      {verified && <p className="small" style={{ color: 'var(--green, #1a7f37)', margin: '-4px 0 12px' }}>✓ 이메일 인증을 마쳤어요.</p>}
+      {mailError && <p role="alert" className="small" style={{ color: 'var(--red)', margin: '-4px 0 12px' }}>{mailError}</p>}
+      {['password', 'name'].map(k => (<div className="field" key={k}>
           <label>{FIELD_LABEL[k]}</label>
-          <input className="input" name={k} type={k === 'password' ? 'password' : k === 'email' ? 'email' : 'text'} value={form[k]} onChange={set(k)}
+          <input className="input" name={k} type={k === 'password' ? 'password' : 'text'} value={form[k]} onChange={set(k)}
             placeholder={k === 'password' ? '8~64자, 영문 · 숫자 · 특수문자 포함' : ''}/>
           {fieldError(k) && <p className="field-error" title={fieldError(k)}>{fieldError(k)}</p>}
         </div>))}
       <MessageSlot style={{ marginBottom: 12 }}>{error && <p role="alert" style={{ color: 'var(--red)' }}>{error.message}</p>}</MessageSlot>
-      <button className="btn primary block" disabled={sending}><StableLabel labels={['가입하기', '가입 중…']} current={sending ? '가입 중…' : '가입하기'} /></button>
+      <button className="btn primary block" disabled={sending || !verified} title={verified ? undefined : '이메일 인증을 먼저 해 주세요'}>
+        <StableLabel labels={['가입하기', '가입 중…']} current={sending ? '가입 중…' : '가입하기'} />
+      </button>
       <div className="row small" style={{ marginTop: 14, justifyContent: 'center' }}>
         <Link to="/login" className="muted">로그인</Link><span className="muted">·</span><Link to="/c/signup" className="muted">기업 회원가입</Link>
       </div>

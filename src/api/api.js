@@ -7,6 +7,12 @@ import {
 export const signUp = (form) =>
     request('/api/v1/auth/signup', { method: 'POST', body: form });
 
+// 가입 이메일 인증번호 — 보내기 · 확인 (둘 다 성공하면 본문 없음)
+export const sendEmailCode = (email) =>
+    request('/api/v1/auth/email/code', { method: 'POST', body: { email } });
+export const verifyEmailCode = (email, code) =>
+    request('/api/v1/auth/email/verify', { method: 'POST', body: { email, code } });
+
 export const signUpCompany = (form) => {
     const fd = new FormData();
 

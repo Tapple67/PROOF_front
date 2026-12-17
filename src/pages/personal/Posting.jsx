@@ -197,11 +197,12 @@ function changeSelectedVersions(nextIds, changedVersion) {
         posting.employmentType,
     ].filter(Boolean);
 
-    // 등록된 조건과 마감 일시만 상세 제목 아래에 표시한다.
+    // 등록된 조건과 마감 일시, 지원자 수(1명 이상일 때)를 상세 제목 아래에 표시한다.
     const deadline = posting.closeAt
         ? `${posting.closeAt.replace('T', ' ').slice(0, 16)} 마감`
         : '';
-    const metadata = [...conditions, deadline].filter(Boolean).join(' · ');
+    const applicants = posting.applicantCount > 0 && `지원자 ${posting.applicantCount.toLocaleString()}명`;
+    const metadata = [...conditions, deadline, applicants].filter(Boolean).join(' · ');
 
     const feedbackParams = new URLSearchParams({ postingId: String(id) });
 

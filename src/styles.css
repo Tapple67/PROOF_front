@@ -197,6 +197,9 @@ textarea.input { min-height: 140px; resize: vertical; }
 .company-posting-info { display: grid; gap: 4px; flex: 1 1 320px; min-width: 0; }
 .company-posting-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 15px; }
 .posting-tabs { flex-wrap: wrap; margin-bottom: 4px; }
+.posting-search { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.posting-search .input { flex: 1 1 130px; width: auto; min-width: 0; }
+.posting-search .search-box { flex: 1 1 100%; display: flex; gap: 8px; }
 .posting-pager { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; margin-top: 16px; }
 .mono, .eyebrow { font-family: var(--mono); font-weight: 500; font-size: 11px; letter-spacing: .08em; line-height: 1.3; color: var(--blue); }
 

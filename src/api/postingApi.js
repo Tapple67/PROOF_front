@@ -45,6 +45,13 @@ export function createPosting(posting, file) {
     });
 }
 
+// 공고 파일을 저장하지 않고 읽어 등록 칸별 값과 본문을 받는다.
+export function extractPosting(file) {
+    const body = new FormData();
+    body.append('file', file);
+    return request('/api/v1/company/postings/extract', { method: 'POST', body });
+}
+
 export function updatePosting(postingId, posting, file) {
     return request('/api/v1/company/postings/' + postingId, {
         method: 'PUT',

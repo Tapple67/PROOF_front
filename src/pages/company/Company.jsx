@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { getApplicationDetail, getPostingApplications, readRegCert, setApplicationStatus, signUpCompany, verifyBusiness } from '../../api/api';
-import { createPosting, deletePosting, getCompanyPosting, getCompanyPostings, updatePosting } from '../../api/postingApi';
+import { createPosting, deletePosting, extractPosting, getCompanyPosting, getCompanyPostings, updatePosting } from '../../api/postingApi';
 import { EvidenceList } from '../../components/Evidence';
 import PostingOriginalFile from '../../components/PostingOriginalFile';
 import { CardHead, Logo, MessageSlot, PageHead, Rate, StableLabel, loginCompanyName, useToast } from '../../components/ui';
@@ -640,6 +640,9 @@ function PostingEditor({ postingId }) {
     const [saveError, setSaveError] = useState(null);
     const [saving, setSaving] = useState(false);
     const [keywordDraft, setKeywordDraft] = useState('');
+    const [extracting, setExtracting] = useState(false);
+    const [extractNote, setExtractNote] = useState('');
+    const extractSeq = useRef(0);
 
     useEffect(() => {
         if (!editing || !validId) return;
@@ -694,13 +697,49 @@ function PostingEditor({ postingId }) {
 
         setAttachment(file);
         setSaveError(null);
+        extractFromFile(file);
     }
 
-    const [dragging, dropArea] = useFileDrop(pickAttachment, saving);
+    // 첨부한 공고 파일을 읽어 칸을 채운다. 저장은 사용자가 확인한 뒤 따로 한다.
+    async function extractFromFile(file) {
+        const seq = ++extractSeq.current;
+        setExtracting(true);
+        setExtractNote('');
+
+        try {
+            const result = await extractPosting(file);
+            if (seq !== extractSeq.current) return;
+
+            const filled = Object.keys(EMPTY_POSTING).filter(key => result?.[key]);
+            setForm(current => {
+                const next = { ...current };
+                filled.forEach(key => { next[key] = result[key]; });
+                return next;
+            });
+            setExtractNote(filled.length
+                ? `파일에서 ${filled.length}개 칸을 채웠어요. 내용을 확인하고 고친 뒤 저장해 주세요.`
+                : '파일에서 읽은 값이 없어요. 칸을 직접 입력해 주세요.');
+        } catch {
+            if (seq !== extractSeq.current) return;
+            setExtractNote('파일을 읽지 못했어요. 칸을 직접 입력해 주세요. 본문을 비워 두면 게시 후 원본에서 추출해요.');
+        } finally {
+            if (seq === extractSeq.current) setExtracting(false);
+        }
+    }
+
+    // 첨부를 지우면 진행 중인 추출 결과는 버린다.
+    function removeAttachment() {
+        extractSeq.current += 1;
+        setExtracting(false);
+        setExtractNote('');
+        setAttachment(null);
+    }
+
+    const [dragging, dropArea] = useFileDrop(pickAttachment, saving || extracting);
 
     async function submitPosting(event) {
         event.preventDefault();
-        if (loading || saving || loadError || !validId) return;
+        if (loading || saving || extracting || loadError || !validId) return;
 
         const title = form.title.trim();
         const description = form.description.trim();
@@ -717,7 +756,6 @@ function PostingEditor({ postingId }) {
             title,
             jobCategory: form.jobCategory.trim() || null,
             careerLevel: form.careerLevel.trim() || null,
-            // 아래 세 값은 백엔드 PostingCreateRequest · PostingUpdateRequest에 필드를 추가해야 저장된다.
             employmentType: form.employmentType.trim() || null,
             location: form.location.trim() || null,
             sourceUrl: form.sourceUrl.trim() || null,
@@ -841,11 +879,11 @@ function PostingEditor({ postingId }) {
                     </h1>
                 </div>
                 <div className="actions">
-                    <button type="submit" className="btn pf-btn" disabled={saving}>
+                    <button type="submit" className="btn pf-btn" disabled={saving || extracting}>
                         {editing ? '수정 저장' : '임시 저장'}
                     </button>
                     {currentStatus === 'DRAFT' && (
-                        <button type="submit" value="OPEN" className="btn primary pf-strong pf-btn" disabled={saving}>
+                        <button type="submit" value="OPEN" className="btn primary pf-strong pf-btn" disabled={saving || extracting}>
                             게시하기
                         </button>
                     )}
@@ -861,7 +899,7 @@ function PostingEditor({ postingId }) {
                 )}
             </MessageSlot>
 
-            <fieldset disabled={saving} className="pf-editor" style={{ border: 0, margin: 0, padding: 0 }}>
+            <fieldset disabled={saving || extracting} className="pf-editor" style={{ border: 0, margin: 0, padding: 0 }}>
                 <div className="main-col">
                     <section className="pf-card pf-stack" aria-labelledby="posting-file-title">
                         <div className="row" style={{ flexWrap: 'wrap' }}>
@@ -876,8 +914,11 @@ function PostingEditor({ postingId }) {
                             dragging={dragging}
                             text={original ? '바꿀 원본을 여기에 끌어다 놓으세요' : '공고 원본을 여기에 끌어다 놓으세요'}
                             onPick={pickAttachment}
-                            onRemove={() => setAttachment(null)}
+                            onRemove={removeAttachment}
                         />
+
+                        {extracting && <p role="status" className="small muted">공고 파일을 읽어 칸을 채우는 중이에요…</p>}
+                        {!extracting && extractNote && <p role="status" className="small muted">{extractNote}</p>}
 
                         {original && !attachment && (
                             <details>

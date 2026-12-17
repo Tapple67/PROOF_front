@@ -447,7 +447,7 @@ body:has(.personal-shell) {
 
 /* 파일 놓기 영역 */
 .pf-drop { position: relative; border: 2px dashed var(--blue-line); background: #f4f9fd; border-radius: 12px; padding: 32px 20px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; cursor: pointer; }
-.pf-drop.over { border-color: #0873b0; background: var(--blue-weak); }
+.pf-drop.over, .pf-file.over { border-color: #0873b0; background: var(--blue-weak); }
 .pf-drop b { font-size: 15px; color: var(--navy); }
 .pf-drop span { color: #5f6c79; font-size: 13px; }
 .pf-drop u { color: #0873b0; font-weight: 700; }

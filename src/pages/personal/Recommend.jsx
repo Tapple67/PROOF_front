@@ -390,7 +390,8 @@ export function PublishedPostings({ limit }) {
     return visiblePostings.map(posting => <PostingRow key={posting.id} posting={posting} />);
 }
 
-function PostingRow({ posting }) {
+// summary를 넘기면 공고명 아래에 조건을 한 줄로 보여 준다.
+export function PostingRow({ posting, summary }) {
     const organization = posting.orgName || '기업';
     const detailPath = '/p/postings/' + (posting.postingId ?? posting.id);
 
@@ -400,6 +401,7 @@ function PostingRow({ posting }) {
             <div>
                 <div className="small muted">{organization}</div>
                 <Link to={detailPath}><b>{posting.title}</b></Link>
+                {summary && <div className="small muted">{summary}</div>}
             </div>
             <span className="spacer" />
             <Link className="btn" to={detailPath + '?compare=1'}>내 자료와 비교</Link>

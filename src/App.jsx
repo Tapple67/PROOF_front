@@ -14,6 +14,7 @@ import CoverLetter from './pages/personal/CoverLetter';
 import Documents from './pages/personal/Documents';
 import Home from './pages/personal/Home';
 import { PostingDetail } from './pages/personal/Posting';
+import Postings from './pages/personal/Postings';
 import { RecommendOutcome, RecommendProgress, RecommendResult } from './pages/personal/Recommend';
 
 // 로그인 상태와 역할을 확인해 접근할 화면을 결정한다.
@@ -81,6 +82,7 @@ export default function App() {
                     <Route path="recommend/progress" element={<RecommendProgress />} />
                     <Route path="recommend" element={<RecommendResult />} />
                     <Route path="recommend/result" element={<RecommendOutcome />} />
+                    <Route path="postings" element={<Postings />} />
                     <Route path="postings/:postingId" element={<PostingDetail />} />
                     <Route path="cover-letter" element={<CoverLetter />} />
                     <Route path="analyses/:analysisId" element={<PendingScreen title="분석 이력" />} />

@@ -58,7 +58,7 @@ export default function Bookmarks() {
                 ) : postings.length === 0 ? (
                     <div className="empty">
                         <p>저장한 공고가 없어요.</p>
-                        <Link className="btn" to="/p/recommend">공고 보러 가기</Link>
+                        <Link className="btn" to="/p/postings">공고 보러 가기</Link>
                     </div>
                 ) : postings.map(posting => {
                     const organization = posting.orgName || '기업';

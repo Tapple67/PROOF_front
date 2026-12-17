@@ -42,7 +42,7 @@ export default function Home() {
                 <section className="card dashboard-postings">
                     <CardHead
                         title="게시 중인 공고"
-                        right={<Link to="/p/recommend">공고 전체 보기</Link>}
+                        right={<Link to="/p/postings">공고 전체 보기</Link>}
                     />
                     <PublishedPostings limit={3} />
                 </section>

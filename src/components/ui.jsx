@@ -15,6 +15,7 @@ export const HOME_BY_ROLE = { PERSONAL: '/p', COMPANY: '/c', ADMIN: '/a' };
 
 const PERSONAL_NAV = [
     ['/p/recommend', '공고 추천'],
+    ['/p/postings', '공고 목록'],
     ['/p/space', '경험 공간'],
     ['/p/cover-letter', '자소서 첨삭'],
     ['/p/documents', '내 자료'],

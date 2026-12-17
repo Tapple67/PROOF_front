@@ -1,8 +1,14 @@
 import { request } from './http';
 
-// 서버가 페이지로 나눠 주므로, 최신 공고를 한 번에 받을 수 있는 최대 개수(100개)만큼 목록만 꺼낸다.
+// 게시 중인 공고를 최신순으로 한 페이지씩 받는다. page는 0부터 시작하고 size는 최대 100이다.
+export function getPostingPage(page, size) {
+    const params = new URLSearchParams({ page, size });
+    return request('/api/v1/postings1?' + params);
+}
+
+// 페이지를 나누지 않는 화면에서 최신 공고를 최대 100개까지 목록만 꺼내 쓴다.
 export function getPostings() {
-    return request('/api/v1/postings1?size=100').then(page => page.content);
+    return getPostingPage(0, 100).then(result => result.content);
 }
 
 export function getPosting(postingId) {

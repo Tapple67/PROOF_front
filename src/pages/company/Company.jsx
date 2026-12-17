@@ -19,6 +19,44 @@ const POSTING_STATUS = {
     HIDDEN: ['비공개', 'b-gray'],
 };
 
+// 채용 홈에서 공고를 나눠 보는 기준
+const POSTING_TABS = [
+    ['ALL', '전체'],
+    ['OPEN', '게시 중'],
+    ['DRAFT', '임시 저장'],
+    ['CLOSED', '마감'],
+    ['HIDDEN', '비공개'],
+];
+
+// 게시 중이어도 마감일이 지났으면 구직자에게 보이지 않으므로 마감으로 보여 준다.
+const shownStatus = posting =>
+    posting.status === 'OPEN' && posting.closeAt && new Date(posting.closeAt) <= new Date()
+        ? 'CLOSED'
+        : posting.status;
+
+// 오늘 날짜를 기준으로 남은 날을 센다.
+function deadlineText(closeAt) {
+    if (!closeAt) return '마감일 없음';
+
+    const close = new Date(closeAt);
+    const date = `${close.getMonth() + 1}월 ${close.getDate()}일`;
+    if (close <= new Date()) return `${date}에 마감됐어요`;
+
+    const days = Math.round((new Date(closeAt).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86_400_000);
+    return `${days === 0 ? '오늘 마감' : `D-${days}`} (${date} ${closeAt.slice(11, 16)}까지)`;
+}
+
+// AI가 공고에서 요건을 뽑는 작업의 상태
+const ANALYSIS_STATUS = {
+    PENDING: ['분석 중', 'b-yellow'],
+    DONE: ['분석 완료', 'b-green'],
+    FAILED: ['분석 실패', 'b-red'],
+};
+
+// 분석 중인 공고가 있으면 3초마다 확인하고, 3분 동안 변화가 없으면 멈춘다.
+const CHECK_INTERVAL = 3000;
+const MAX_CHECKS = 60;
+
 const EMPTY_POSTING = {
     title: '',
     jobCategory: '',
@@ -328,6 +366,7 @@ export function CompanyHome() {
     // 삭제 실패는 화면 아래에 잠깐 띄운다 (목록 위에 문구가 끼어들어 표가 밀리지 않게)
     const [toast, showToast] = useToast();
     const [deletingId, setDeletingId] = useState(null);
+    const [filter, setFilter] = useState('ALL');
 
     useEffect(() => {
         let active = true;
@@ -344,6 +383,46 @@ export function CompanyHome() {
             active = false;
         };
     }, []);
+
+    const pendingIds = (postings ?? [])
+        .filter(posting => posting.analysisStatus === 'PENDING')
+        .map(posting => posting.id)
+        .join(',');
+
+    // 분석이 끝나면 새로고침하지 않아도 상태가 바뀌게 한다.
+    useEffect(() => {
+        // 삭제 중에는 멈춰서, 먼저 보낸 조회 결과가 최신 목록을 덮어쓰지 않게 한다.
+        if (deletingId !== null || !pendingIds) return;
+
+        let active = true;
+        let checks = 0;
+        let timer = setTimeout(check, CHECK_INTERVAL);
+
+        async function check() {
+            try {
+                const items = await getCompanyPostings();
+                if (!active) return;
+                setPostings(items ?? []);
+            } catch {
+                // 잠깐 연결이 끊겨도 화면은 그대로 두고 다음 차례에 다시 확인한다.
+            }
+
+            checks += 1;
+            if (active && checks < MAX_CHECKS) timer = setTimeout(check, CHECK_INTERVAL);
+        }
+
+        return () => {
+            active = false;
+            clearTimeout(timer);
+        };
+    }, [deletingId, pendingIds]);
+
+    const inTab = status => (postings ?? []).filter(posting => status === 'ALL' || shownStatus(posting) === status);
+    const visible = inTab(filter);
+    // 비공개는 신고로 가려진 공고가 있을 때만 나오는 탭이다.
+    const tabs = POSTING_TABS
+        .map(([status, label]) => [status, label, inTab(status).length])
+        .filter(([status, , count]) => status !== 'HIDDEN' || count > 0);
 
     async function removePosting(posting) {
         if (deletingId !== null) return;
@@ -380,51 +459,88 @@ export function CompanyHome() {
                 ) : postings.length === 0 ? (
                     <div className="empty">등록한 공고가 없어요.</div>
                 ) : (
-                    <table className="table">
-                        <thead>
-                            <tr>
-                                <th>공고</th>
-                                <th>상태</th>
-                                <th>마감</th>
-                                <th>관리</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {postings.map(posting => {
-                                const [label, badge] =
-                                    POSTING_STATUS[posting.status] ?? [posting.status, 'b-gray'];
+                    <>
+                        <div className="tabs posting-tabs">
+                            {tabs.map(([status, label, count]) => (
+                                <button
+                                    key={status}
+                                    type="button"
+                                    className={`tab ${filter === status ? 'on' : ''}`}
+                                    aria-pressed={filter === status}
+                                    onClick={() => setFilter(status)}
+                                >
+                                    {label} {count}
+                                </button>
+                            ))}
+                        </div>
 
-                                return (
-                                    <tr key={posting.id}>
-                                        <td><b>{posting.title}</b></td>
-                                        <td><span className={`badge ${badge}`}>{label}</span></td>
-                                        <td>{posting.closeAt?.replace('T', ' ').slice(0, 16) || '—'}</td>
-                                        <td>
-                                            <div className="row" style={{ gap: 8 }}>
-                                                <Link
-                                                    to={`/c/postings/new?postingId=${posting.id}`}
-                                                    className="btn"
-                                                >
-                                                    수정
-                                                </Link>
-                                                <button
-                                                    type="button"
-                                                    className="btn"
-                                                    disabled={deletingId !== null}
-                                                    onClick={() => removePosting(posting)}
-                                                >
-                                                    <StableLabel labels={['삭제', '삭제 중…']} current={deletingId === posting.id ? '삭제 중…' : '삭제'} />
-                                                </button>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                );
-                            })}
-                        </tbody>
-                    </table>
+                        {visible.length === 0 ? (
+                            <div className="empty">해당하는 공고가 없어요.</div>
+                        ) : visible.map(posting => (
+                            <CompanyPostingRow
+                                key={posting.id}
+                                posting={posting}
+                                deleting={deletingId === posting.id}
+                                disabled={deletingId !== null}
+                                onDelete={() => removePosting(posting)}
+                            />
+                        ))}
+                    </>
                 )}
             </div>
         </>
+    );
+}
+
+function CompanyPostingRow({ posting, deleting, disabled, onDelete }) {
+    const status = shownStatus(posting);
+    const draft = status === 'DRAFT';
+    const [label, badge] = POSTING_STATUS[status] ?? [status, 'b-gray'];
+    const analysis = ANALYSIS_STATUS[posting.analysisStatus];
+    const conditions = [
+        posting.jobCategory, posting.careerLevel, posting.employmentType, posting.location,
+    ].filter(Boolean).join(' · ');
+    const editPath = `/c/postings/new?postingId=${posting.id}`;
+
+    return (
+        <div className="list-row company-posting">
+            <div className="company-posting-info">
+                <div className="company-posting-title">
+                    <Link to={editPath}><b>{posting.title}</b></Link>
+                    <span className={`badge ${badge}`}>{label}</span>
+                    {analysis && <span className={`badge ${analysis[1]}`}>{analysis[0]}</span>}
+                </div>
+                {conditions && <div className="small muted">{conditions}</div>}
+                <div className="small muted">{draft ? '아직 게시하지 않은 공고예요.' : deadlineText(posting.closeAt)}</div>
+                {!draft && (
+                    <div className="small">
+                        지원자 <b>{posting.applicantCount}명</b>
+                        {posting.newApplicantCount > 0 && (
+                            <b style={{ color: 'var(--blue)' }}> · 새 지원 {posting.newApplicantCount}명</b>
+                        )}
+                    </div>
+                )}
+                {posting.analysisStatus === 'FAILED' && (
+                    <div className="small" style={{ color: 'var(--red)' }}>
+                        요건을 찾지 못해 매칭률을 계산할 수 없어요. 본문이나 첨부 파일을 바꿔 저장하면 다시 분석해요.
+                    </div>
+                )}
+            </div>
+
+            <div className="actions">
+                {draft ? (
+                    <Link to={editPath} className="btn primary">이어서 작성</Link>
+                ) : (
+                    <>
+                        <Link to={`/c/applicants?postingId=${posting.id}`} className="btn primary">지원자 보기</Link>
+                        <Link to={editPath} className="btn">수정</Link>
+                    </>
+                )}
+                <button type="button" className="btn" disabled={disabled} onClick={onDelete}>
+                    <StableLabel labels={['삭제', '삭제 중…']} current={deleting ? '삭제 중…' : '삭제'} />
+                </button>
+            </div>
+        </div>
     );
 }
 
@@ -827,8 +943,10 @@ function PostingEditor({ postingId }) {
 // 자사 공고별 지원자 목록을 매칭률 또는 최근 제출 순으로 표시한다.
 export function Applicants() {
     const nav = useNavigate();
+    // 고른 공고를 주소에 남겨, 채용 홈에서 바로 열거나 지원서를 보고 돌아와도 유지되게 한다.
+    const [params, setParams] = useSearchParams();
+    const postingId1 = params.get('postingId') ?? '';
     const [postings, setPostings] = useState(null);
-    const [postingId1, setPostingId1] = useState('');
     const [apps, setApps] = useState(null);
     const [error, setError] = useState('');
     const [sort, setSort] = useState('rate');
@@ -884,7 +1002,7 @@ export function Applicants() {
                     className="input"
                     value={postingId1}
                     onChange={e => {
-                        setPostingId1(e.target.value);
+                        setParams(e.target.value ? { postingId: e.target.value } : {}, { replace: true });
                         setApps(null);
                         setError('');
                     }}
@@ -1033,7 +1151,7 @@ export function Submission() {
                 title={`${app.applicantName} · 제출본`}
                 desc={`${app.postingTitle} · ${app.submittedAt.replace('T', ' ').slice(0, 16)} 제출`}
             >
-                <Link to="/c/applicants" className="btn">목록</Link>
+                <Link to={`/c/applicants?postingId=${app.postingId}`} className="btn">목록</Link>
             </PageHead>
 
             {toast}

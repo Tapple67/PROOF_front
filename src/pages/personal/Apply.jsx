@@ -42,7 +42,7 @@ export function Applications() {
                 ) : apps.length === 0 ? (
                     <div className="empty">
                         <p>아직 지원한 공고가 없어요.</p>
-                        <Link className="btn" to="/p/recommend">공고 보러 가기</Link>
+                        <Link className="btn" to="/p/postings">공고 보러 가기</Link>
                     </div>
                 ) : (
                     <table className="table" style={{ minWidth: 560 }}>

@@ -77,6 +77,76 @@ const splitKeywords = value => value.split(',').map(item => item.trim()).filter(
 
 const MAX_FILE = 10 * 1024 * 1024;
 
+// 공고 원본과 사업자등록증에 올릴 수 있는 파일
+const isAllowedFile = file => /\.(pdf|png|jpe?g)$/i.test(file.name) && file.size <= MAX_FILE;
+
+// 점선 칸을 조금 벗어나 놓아도 브라우저가 파일을 열어 입력한 내용이 사라지지 않게, dropArea를 붙인 영역 전체에서 파일을 받는다.
+function useFileDrop(onPick, disabled) {
+    const [dragging, setDragging] = useState(false);
+    const isFileDrag = event => event.dataTransfer.types.includes('Files');
+
+    const dropArea = {
+        onDragOver: event => {
+            if (!isFileDrag(event)) return;
+            event.preventDefault();
+            if (!disabled) setDragging(true);
+        },
+        onDragLeave: event => {
+            if (!event.currentTarget.contains(event.relatedTarget)) setDragging(false);
+        },
+        onDrop: event => {
+            if (!isFileDrag(event)) return;
+            event.preventDefault();
+            setDragging(false);
+            if (!disabled) onPick(event.dataTransfer.files[0]);
+        },
+    };
+
+    return [dragging, dropArea];
+}
+
+// 고른 파일을 보여 주고, 없으면 파일을 놓거나 고를 수 있는 점선 칸을 보여 준다.
+function FileDropBox({ id, file, dragging, text, onPick, onRemove }) {
+    return (
+        <>
+            {file ? (
+                <div className={`pf-file${dragging ? ' over' : ''}`}>
+                    <span className={`ext${/\.pdf$/i.test(file.name) ? '' : ' img'}`} aria-hidden="true">
+                        {file.name.split('.').pop().toUpperCase()}
+                    </span>
+                    <div className="name">
+                        <b>{file.name}</b>
+                        <span className="small muted">{Math.max(1, Math.round(file.size / 1024))}KB</span>
+                    </div>
+                    <label htmlFor={id} className="btn pf-btn">파일 바꾸기</label>
+                    <button type="button" className="btn pf-btn" style={{ color: 'var(--red)' }} onClick={onRemove}>
+                        삭제
+                    </button>
+                </div>
+            ) : (
+                <label htmlFor={id} className={`pf-drop${dragging ? ' over' : ''}`}>
+                    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#0873b0" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M12 16V4" /><path d="M7 9l5-5 5 5" /><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
+                    </svg>
+                    <b>{text}</b>
+                    <span>또는 <u>파일 선택</u></span>
+                </label>
+            )}
+            <input
+                id={id}
+                type="file"
+                accept=".pdf,.png,.jpg,.jpeg"
+                onChange={event => {
+                    const picked = event.target.files[0];
+                    event.target.value = ''; // 지운 파일을 다시 골라도 선택되게 한다.
+                    onPick(picked);
+                }}
+                style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }}
+            />
+        </>
+    );
+}
+
 // 사업자등록번호를 숫자만 남겨 123-45-67890 모양으로 맞춘다.
 const formatRegNo = value => {
     const digits = value.replace(/\D/g, '').slice(0, 10);
@@ -113,9 +183,8 @@ const OCR_MESSAGE = {
     reading: { color: 'var(--ink-2)', text: '등록증을 읽는 중이에요…' },
     filled: { color: 'var(--green)', text: '등록증에서 읽은 값을 채웠어요. 등록증과 같은지 꼭 확인해 주세요.' },
     empty: { color: 'var(--ink-2)', text: '등록증을 읽지 못했어요. 아래 칸을 직접 입력해 주세요.' },
+    invalid: { color: 'var(--red)', text: 'PDF, PNG, JPG 파일을 10MB 이하로 첨부해 주세요.' },
 };
-
-const REG_CERT_TYPES = ['pdf', 'jpg', 'jpeg', 'png'];
 
 // 사업자등록증 정보를 국세청에서 확인한 뒤 기업 가입을 신청한다.
 export function CompanySignup() {
@@ -136,7 +205,7 @@ export function CompanySignup() {
     const [done, setDone] = useState(null);
     // 국세청 확인: null(아직) · 'checking' · VALID · INVALID · UNAVAILABLE
     const [verify, setVerify] = useState(null);
-    // 등록증 읽기: null(아직) · 'reading' · 'filled' · 'empty'
+    // 등록증 읽기: null(아직) · 'reading' · 'filled' · 'empty' · 'invalid'(올릴 수 없는 파일)
     const [ocr, setOcr] = useState(null);
     // 읽는 중에 파일을 바꾸면 앞 파일의 결과는 버린다
     const ocrRequest = useRef(0);
@@ -148,13 +217,15 @@ export function CompanySignup() {
     };
 
     // 파일을 고르면 AI가 등록증을 읽어 빈칸을 채운다. 못 읽은 칸은 그대로 둔다
-    async function selectFile(event) {
-        const selected = event.target.files[0] || null;
-        setFile(selected);
-        setOcr(null);
-        const ext = selected?.name.split('.').pop().toLowerCase();
-        if (!selected || selected.size > MAX_FILE || !REG_CERT_TYPES.includes(ext)) return;
+    async function pickFile(selected) {
+        if (!selected) return;
+        // 올릴 수 없는 파일이면 안내만 하고, 먼저 고른 파일은 그대로 둔다.
+        if (!isAllowedFile(selected)) {
+            setOcr('invalid');
+            return;
+        }
 
+        setFile(selected);
         const requestNo = ++ocrRequest.current;
         setOcr('reading');
         let read = {};
@@ -174,6 +245,14 @@ export function CompanySignup() {
         if (VERIFY_KEYS.some(key => key in values)) setVerify(null);
         setOcr('filled');
     }
+
+    function removeFile() {
+        ocrRequest.current += 1; // 읽는 중이던 결과는 버린다
+        setFile(null);
+        setOcr(null);
+    }
+
+    const [dragging, dropArea] = useFileDrop(pickFile, sending || done !== null);
 
     const canVerify = VERIFY_KEYS.every(key => form[key].trim()) && verify !== 'checking';
     const canSubmit = verify === 'VALID' || verify === 'UNAVAILABLE';
@@ -197,14 +276,6 @@ export function CompanySignup() {
     async function submit(event) {
         event.preventDefault();
         setError(null);
-
-        if (file && file.size > MAX_FILE) {
-            setError({
-                message: '사업자등록증 파일은 10MB 이하만 올릴 수 있어요.',
-                details: [],
-            });
-            return;
-        }
 
         setSending(true);
         try {
@@ -237,7 +308,7 @@ export function CompanySignup() {
     const approved = done?.approvalStatus === 'APPROVED';
 
     return (
-        <div className="role-page">
+        <div className="role-page" {...dropArea}>
             <div className="card" style={{ width: 560, padding: 36 }}>
                 <Logo tag="기업" />
                 <h2 style={{ margin: '18px 0 4px' }}>기업 회원가입 · 인증 요청</h2>
@@ -267,15 +338,17 @@ export function CompanySignup() {
                     </div>
                 ) : (
                     <form style={{ marginTop: 18 }} onSubmit={submit} noValidate>
-                        <div className="field">
-                            <label htmlFor="reg-cert">사업자등록증 (PDF · JPG · PNG, 10MB)</label>
-                            <input
+                        <div style={{ position: 'relative', marginBottom: 18 }}>
+                            <div className="small muted" style={{ marginBottom: 6 }}>
+                                <b>사업자등록증</b> (PDF · JPG · PNG, 10MB)
+                            </div>
+                            <FileDropBox
                                 id="reg-cert"
-                                className="input"
-                                type="file"
-                                name="regCertFile"
-                                accept=".pdf,.jpg,.jpeg,.png"
-                                onChange={selectFile}
+                                file={file}
+                                dragging={dragging}
+                                text="사업자등록증을 여기에 끌어다 놓으세요"
+                                onPick={pickFile}
+                                onRemove={removeFile}
                             />
                             {/* 안내가 1줄 · 2줄로 바뀌어도 아래 칸이 움직이지 않게 2줄 자리를 잡아 둔다 */}
                             <MessageSlot lines={2} style={{ marginTop: 6 }}>
@@ -560,7 +633,6 @@ function PostingEditor({ postingId }) {
 
     const [form, setForm] = useState(EMPTY_POSTING);
     const [attachment, setAttachment] = useState(null);
-    const [dragging, setDragging] = useState(false);
     const [original, setOriginal] = useState(null);
     const [currentStatus, setCurrentStatus] = useState('DRAFT');
     const [loading, setLoading] = useState(editing && validId);
@@ -615,7 +687,7 @@ function PostingEditor({ postingId }) {
     // 올릴 수 없는 파일이면 안내만 하고, 먼저 고른 파일은 그대로 둔다.
     function pickAttachment(file) {
         if (!file) return;
-        if (!/\.(pdf|png|jpe?g)$/i.test(file.name) || file.size > MAX_FILE) {
+        if (!isAllowedFile(file)) {
             setSaveError({ message: 'PDF, PNG, JPG 파일을 10MB 이하로 첨부해 주세요.' });
             return;
         }
@@ -624,31 +696,7 @@ function PostingEditor({ postingId }) {
         setSaveError(null);
     }
 
-    function changeAttachment(event) {
-        const file = event.target.files[0];
-        event.target.value = ''; // 지운 파일을 다시 골라도 선택되게 한다.
-        pickAttachment(file);
-    }
-
-    // 점선 칸을 조금 벗어나 놓아도 브라우저가 파일을 열어 입력한 내용이 사라지지 않게, 편집 화면 전체에서 받는다.
-    const isFileDrag = event => event.dataTransfer.types.includes('Files');
-
-    function dragFile(event) {
-        if (!isFileDrag(event)) return;
-        event.preventDefault();
-        if (!saving) setDragging(true);
-    }
-
-    function leaveFile(event) {
-        if (!event.currentTarget.contains(event.relatedTarget)) setDragging(false);
-    }
-
-    function dropFile(event) {
-        if (!isFileDrag(event)) return;
-        event.preventDefault();
-        setDragging(false);
-        if (!saving) pickAttachment(event.dataTransfer.files[0]);
-    }
+    const [dragging, dropArea] = useFileDrop(pickAttachment, saving);
 
     async function submitPosting(event) {
         event.preventDefault();
@@ -778,9 +826,7 @@ function PostingEditor({ postingId }) {
         <form
             onSubmit={submitPosting}
             className="pf-mid"
-            onDragOver={dragFile}
-            onDragLeave={leaveFile}
-            onDrop={dropFile}
+            {...dropArea}
         >
             <div className="pf-head">
                 <div>
@@ -824,40 +870,13 @@ function PostingEditor({ postingId }) {
                             <span className="small muted">PDF·PNG·JPG · 최대 10MB · 선택</span>
                         </div>
 
-                        {attachment ? (
-                            <div className={`pf-file${dragging ? ' over' : ''}`}>
-                                <span className={`ext${/\.pdf$/i.test(attachment.name) ? '' : ' img'}`} aria-hidden="true">
-                                    {attachment.name.split('.').pop().toUpperCase()}
-                                </span>
-                                <div className="name">
-                                    <b>{attachment.name}</b>
-                                    <span className="small muted">{Math.max(1, Math.round(attachment.size / 1024))}KB</span>
-                                </div>
-                                <label htmlFor="posting-attachment" className="btn pf-btn">파일 바꾸기</label>
-                                <button
-                                    type="button"
-                                    className="btn pf-btn"
-                                    style={{ color: 'var(--red)' }}
-                                    onClick={() => setAttachment(null)}
-                                >
-                                    삭제
-                                </button>
-                            </div>
-                        ) : (
-                            <label htmlFor="posting-attachment" className={`pf-drop${dragging ? ' over' : ''}`}>
-                                <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#0873b0" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                                    <path d="M12 16V4" /><path d="M7 9l5-5 5 5" /><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
-                                </svg>
-                                <b>{original ? '바꿀 원본을 여기에 끌어다 놓으세요' : '공고 원본을 여기에 끌어다 놓으세요'}</b>
-                                <span>또는 <u>파일 선택</u></span>
-                            </label>
-                        )}
-                        <input
+                        <FileDropBox
                             id="posting-attachment"
-                            type="file"
-                            accept=".pdf,.png,.jpg,.jpeg"
-                            onChange={changeAttachment}
-                            style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }}
+                            file={attachment}
+                            dragging={dragging}
+                            text={original ? '바꿀 원본을 여기에 끌어다 놓으세요' : '공고 원본을 여기에 끌어다 놓으세요'}
+                            onPick={pickAttachment}
+                            onRemove={() => setAttachment(null)}
                         />
 
                         {original && !attachment && (

@@ -58,8 +58,9 @@ export const logout = async () => {
     }
 };
 
-// 소셜 로그인 — 시작 주소(백엔드가 구글로 보냄)와, 끝난 뒤 백엔드가 돌려보내는 화면 주소
+// 소셜 로그인 — 시작 주소(백엔드가 구글 · 깃허브로 보냄)와, 끝난 뒤 백엔드가 돌려보내는 화면 주소
 export const GOOGLE_LOGIN_URL = '/api/v1/auth/oauth2/authorize/google';
+export const GITHUB_LOGIN_URL = '/api/v1/auth/oauth2/authorize/github';
 export const SOCIAL_CALLBACK_PATH = '/social/callback';
 
 /**

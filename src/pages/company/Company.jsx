@@ -73,6 +73,24 @@ const EMPTY_POSTING = {
 const CAREER_LEVELS = ['신입', '경력', '신입·경력', '무관'];
 const EMPLOYMENT_TYPES = ['정규직', '계약직', '인턴', '파견직'];
 
+// 게시할 때 꼭 채워야 하는 칸을 검사한다 (백엔드 PostingService.requirePublishable과 같은 조건)
+const MIN_TITLE_LENGTH = 5;
+const MIN_DESCRIPTION_LENGTH = 50;
+
+function publishErrors(form, hasFile) {
+    const bodyLength = form.description.replace(/\s/g, '').length;
+    return [
+        form.title.trim().length < MIN_TITLE_LENGTH && ['title', `제목을 ${MIN_TITLE_LENGTH}자 이상 입력해 주세요.`],
+        !form.jobCategory.trim() && ['jobCategory', '직무를 입력해 주세요.'],
+        !form.careerLevel && ['careerLevel', '경력을 선택해 주세요.'],
+        !form.employmentType && ['employmentType', '고용 형태를 선택해 주세요.'],
+        !form.location.trim() && ['location', '근무지를 입력해 주세요.'],
+        // 본문을 비워 두면 첨부 원본에서 추출한다.
+        (bodyLength > 0 || !hasFile) && bodyLength < MIN_DESCRIPTION_LENGTH
+            && ['description', `본문을 공백 빼고 ${MIN_DESCRIPTION_LENGTH}자 이상 입력해 주세요.`],
+    ].filter(Boolean).map(([field, reason]) => ({ field, reason }));
+}
+
 const splitKeywords = value => value.split(',').map(item => item.trim()).filter(Boolean);
 
 const MAX_FILE = 10 * 1024 * 1024;
@@ -643,6 +661,8 @@ function PostingEditor({ postingId }) {
     const [extracting, setExtracting] = useState(false);
     const [extractNote, setExtractNote] = useState('');
     const extractSeq = useRef(0);
+    // 새 공고는 파일을 읽은 뒤(또는 직접 작성을 고르면) 공고 정보 칸을 보여 준다.
+    const [showInfo, setShowInfo] = useState(editing);
 
     useEffect(() => {
         if (!editing || !validId) return;
@@ -685,6 +705,12 @@ function PostingEditor({ postingId }) {
     function changeField(event) {
         const { name, value } = event.target;
         setForm(current => ({ ...current, [name]: value }));
+        // 고치기 시작한 칸의 오류 문구는 지운다.
+        setSaveError(current => {
+            if (!current?.details?.length) return current;
+            const details = current.details.filter(item => item.field !== name);
+            return details.length ? { ...current, details } : null;
+        });
     }
 
     // 올릴 수 없는 파일이면 안내만 하고, 먼저 고른 파일은 그대로 둔다.
@@ -723,7 +749,10 @@ function PostingEditor({ postingId }) {
             if (seq !== extractSeq.current) return;
             setExtractNote('파일을 읽지 못했어요. 칸을 직접 입력해 주세요. 본문을 비워 두면 게시 후 원본에서 추출해요.');
         } finally {
-            if (seq === extractSeq.current) setExtracting(false);
+            if (seq === extractSeq.current) {
+                setExtracting(false);
+                setShowInfo(true);
+            }
         }
     }
 
@@ -743,15 +772,24 @@ function PostingEditor({ postingId }) {
 
         const title = form.title.trim();
         const description = form.description.trim();
+        // 게시 버튼을 누르면 OPEN을 보내고, 일반 저장은 현재 상태를 사용한다.
+        const publishing = event.nativeEvent.submitter?.value === 'OPEN';
+        const status = publishing ? 'OPEN' : currentStatus;
+
+        if (status === 'OPEN') {
+            const details = publishErrors(form, Boolean(attachment || original));
+            if (details.length > 0) {
+                setSaveError({ message: '게시하려면 표시된 칸을 채워 주세요.', details });
+                document.getElementById(`posting-${details[0].field}`)?.focus();
+                return;
+            }
+        }
 
         if (!title || (!description && !attachment && !original)) {
             setSaveError({ message: '공고 제목을 입력하고, 본문을 작성하거나 파일을 첨부해 주세요.' });
             return;
         }
 
-        // 게시 버튼을 누르면 OPEN을 보내고, 일반 저장은 현재 상태를 사용한다.
-        const publishing = event.nativeEvent.submitter?.value === 'OPEN';
-        const status = publishing ? 'OPEN' : currentStatus;
         const payload = {
             title,
             jobCategory: form.jobCategory.trim() || null,
@@ -878,16 +916,30 @@ function PostingEditor({ postingId }) {
                         )}
                     </h1>
                 </div>
-                <div className="actions">
-                    <button type="submit" className="btn pf-btn" disabled={saving || extracting}>
-                        {editing ? '수정 저장' : '임시 저장'}
-                    </button>
-                    {currentStatus === 'DRAFT' && (
-                        <button type="submit" value="OPEN" className="btn primary pf-strong pf-btn" disabled={saving || extracting}>
-                            게시하기
+                {showInfo && (
+                    <div className="actions">
+                        {/* 게시할 때는 브라우저 안내 대신 칸 아래의 안내를 쓴다 */}
+                        <button
+                            type="submit"
+                            className="btn pf-btn"
+                            disabled={saving || extracting}
+                            formNoValidate={currentStatus === 'OPEN'}
+                        >
+                            {editing ? '수정 저장' : '임시 저장'}
                         </button>
-                    )}
-                </div>
+                        {currentStatus === 'DRAFT' && (
+                            <button
+                                type="submit"
+                                value="OPEN"
+                                className="btn primary pf-strong pf-btn"
+                                disabled={saving || extracting}
+                                formNoValidate
+                            >
+                                게시하기
+                            </button>
+                        )}
+                    </div>
+                )}
             </div>
 
             {/* 저장 오류 자리를 미리 잡아 두어 오류가 나도 아래 편집 칸이 밀리지 않게 한다 */}
@@ -905,7 +957,7 @@ function PostingEditor({ postingId }) {
                         <div className="row" style={{ flexWrap: 'wrap' }}>
                             <h2 id="posting-file-title">공고 원본</h2>
                             <span className="spacer" />
-                            <span className="small muted">PDF·PNG·JPG · 최대 10MB · 선택</span>
+                            <span className="small muted">PDF·PNG·JPG · 최대 10MB</span>
                         </div>
 
                         <FileDropBox
@@ -920,6 +972,16 @@ function PostingEditor({ postingId }) {
                         {extracting && <p role="status" className="small muted">공고 파일을 읽어 칸을 채우는 중이에요…</p>}
                         {!extracting && extractNote && <p role="status" className="small muted">{extractNote}</p>}
 
+                        {!showInfo && !extracting && (
+                            <div className="row" style={{ flexWrap: 'wrap' }}>
+                                <span className="small muted">파일을 넣으면 공고 정보를 자동으로 채워 드려요.</span>
+                                <span className="spacer" />
+                                <button type="button" className="pf-link" onClick={() => setShowInfo(true)}>
+                                    파일 없이 직접 작성하기
+                                </button>
+                            </div>
+                        )}
+
                         {original && !attachment && (
                             <details>
                                 <summary>현재 공고 원본 · {original.fileName}</summary>
@@ -928,16 +990,20 @@ function PostingEditor({ postingId }) {
                         )}
                     </section>
 
-                    <section className="pf-card pf-stack" aria-labelledby="posting-info-title">
-                        <h2 id="posting-info-title">공고 정보</h2>
+                    {showInfo && <section className="pf-card pf-stack" aria-labelledby="posting-info-title">
+                        <div className="row" style={{ flexWrap: 'wrap' }}>
+                            <h2 id="posting-info-title">공고 정보</h2>
+                            <span className="spacer" />
+                            <span className="small muted">* 게시할 때 꼭 필요해요</span>
+                        </div>
 
-                        {field('title', '공고 제목', { required: true, maxLength: 200 })}
+                        {field('title', '공고 제목 *', { required: true, maxLength: 200 })}
 
                         <div className="pf-fields">
-                            {field('jobCategory', '직무', { maxLength: 50 })}
-                            {select('careerLevel', '경력', CAREER_LEVELS)}
-                            {select('employmentType', '고용 형태', EMPLOYMENT_TYPES)}
-                            {field('location', '근무지', { maxLength: 100, placeholder: '예: 서울 성수' })}
+                            {field('jobCategory', '직무 *', { maxLength: 50 })}
+                            {select('careerLevel', '경력 *', CAREER_LEVELS)}
+                            {select('employmentType', '고용 형태 *', EMPLOYMENT_TYPES)}
+                            {field('location', '근무지 *', { maxLength: 100, placeholder: '예: 서울 성수' })}
                             {field('closeAt', '마감 일시', { type: 'datetime-local', step: 1 })}
                         </div>
 
@@ -989,7 +1055,7 @@ function PostingEditor({ postingId }) {
                         </div>
 
                         <div className="pf-field">
-                            <label htmlFor="posting-description">본문</label>
+                            <label htmlFor="posting-description">본문 *</label>
                             <textarea
                                 id="posting-description"
                                 name="description"
@@ -1002,10 +1068,10 @@ function PostingEditor({ postingId }) {
                             />
                             {fieldError('description') && <p className="err" title={fieldError('description')}>{fieldError('description')}</p>}
                         </div>
-                    </section>
+                    </section>}
                 </div>
 
-                <aside>
+                {showInfo && <aside>
                     <section className="pf-card" aria-labelledby="posting-preview-title">
                         <h2 id="posting-preview-title" style={{ fontSize: 15 }}>미리보기</h2>
                         <div className="pf-preview">
@@ -1021,7 +1087,7 @@ function PostingEditor({ postingId }) {
                             )}
                         </div>
                     </section>
-                </aside>
+                </aside>}
             </fieldset>
         </form>
     );

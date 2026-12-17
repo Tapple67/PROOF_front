@@ -560,6 +560,7 @@ function PostingEditor({ postingId }) {
 
     const [form, setForm] = useState(EMPTY_POSTING);
     const [attachment, setAttachment] = useState(null);
+    const [dragging, setDragging] = useState(false);
     const [original, setOriginal] = useState(null);
     const [currentStatus, setCurrentStatus] = useState('DRAFT');
     const [loading, setLoading] = useState(editing && validId);
@@ -611,18 +612,42 @@ function PostingEditor({ postingId }) {
         setForm(current => ({ ...current, [name]: value }));
     }
 
-    function changeAttachment(event) {
-        const file = event.target.files[0] || null;
-
-        if (file && (!/\.(pdf|png|jpe?g)$/i.test(file.name) || file.size > MAX_FILE)) {
-            event.target.value = '';
-            setAttachment(null);
+    // 올릴 수 없는 파일이면 안내만 하고, 먼저 고른 파일은 그대로 둔다.
+    function pickAttachment(file) {
+        if (!file) return;
+        if (!/\.(pdf|png|jpe?g)$/i.test(file.name) || file.size > MAX_FILE) {
             setSaveError({ message: 'PDF, PNG, JPG 파일을 10MB 이하로 첨부해 주세요.' });
             return;
         }
 
         setAttachment(file);
         setSaveError(null);
+    }
+
+    function changeAttachment(event) {
+        const file = event.target.files[0];
+        event.target.value = ''; // 지운 파일을 다시 골라도 선택되게 한다.
+        pickAttachment(file);
+    }
+
+    // 점선 칸을 조금 벗어나 놓아도 브라우저가 파일을 열어 입력한 내용이 사라지지 않게, 편집 화면 전체에서 받는다.
+    const isFileDrag = event => event.dataTransfer.types.includes('Files');
+
+    function dragFile(event) {
+        if (!isFileDrag(event)) return;
+        event.preventDefault();
+        if (!saving) setDragging(true);
+    }
+
+    function leaveFile(event) {
+        if (!event.currentTarget.contains(event.relatedTarget)) setDragging(false);
+    }
+
+    function dropFile(event) {
+        if (!isFileDrag(event)) return;
+        event.preventDefault();
+        setDragging(false);
+        if (!saving) pickAttachment(event.dataTransfer.files[0]);
     }
 
     async function submitPosting(event) {
@@ -750,7 +775,13 @@ function PostingEditor({ postingId }) {
         .map(item => item?.trim()).filter(Boolean).join(' · ');
 
     return (
-        <form onSubmit={submitPosting} className="pf-mid">
+        <form
+            onSubmit={submitPosting}
+            className="pf-mid"
+            onDragOver={dragFile}
+            onDragLeave={leaveFile}
+            onDrop={dropFile}
+        >
             <div className="pf-head">
                 <div>
                     <Link to="/c" className="pf-link">← 공고 목록</Link>
@@ -794,7 +825,7 @@ function PostingEditor({ postingId }) {
                         </div>
 
                         {attachment ? (
-                            <div className="pf-file">
+                            <div className={`pf-file${dragging ? ' over' : ''}`}>
                                 <span className={`ext${/\.pdf$/i.test(attachment.name) ? '' : ' img'}`} aria-hidden="true">
                                     {attachment.name.split('.').pop().toUpperCase()}
                                 </span>
@@ -807,22 +838,18 @@ function PostingEditor({ postingId }) {
                                     type="button"
                                     className="btn pf-btn"
                                     style={{ color: 'var(--red)' }}
-                                    onClick={() => {
-                                        setAttachment(null);
-                                        const input = document.getElementById('posting-attachment');
-                                        if (input) input.value = '';
-                                    }}
+                                    onClick={() => setAttachment(null)}
                                 >
                                     삭제
                                 </button>
                             </div>
                         ) : (
-                            <label htmlFor="posting-attachment" className="pf-drop">
+                            <label htmlFor="posting-attachment" className={`pf-drop${dragging ? ' over' : ''}`}>
                                 <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#0873b0" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                                     <path d="M12 16V4" /><path d="M7 9l5-5 5 5" /><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
                                 </svg>
-                                <b>{original ? '새 원본으로 바꾸기' : '공고 원본 첨부'}</b>
-                                <span><u>파일 선택</u></span>
+                                <b>{original ? '바꿀 원본을 여기에 끌어다 놓으세요' : '공고 원본을 여기에 끌어다 놓으세요'}</b>
+                                <span>또는 <u>파일 선택</u></span>
                             </label>
                         )}
                         <input

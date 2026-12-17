@@ -22,6 +22,7 @@ const FEEDBACK_LABELS = {
 const REQUIREMENT_LABELS = {
     REQUIRED: '필수',
     PREFERRED: '우대',
+    DUTY: '담당 업무',
     TALENT: '인재상',
 };
 

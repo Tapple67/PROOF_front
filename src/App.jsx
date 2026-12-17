@@ -16,6 +16,7 @@ import Home from './pages/personal/Home';
 import { PostingDetail } from './pages/personal/Posting';
 import Postings from './pages/personal/Postings';
 import { RecommendOutcome, RecommendProgress, RecommendResult } from './pages/personal/Recommend';
+import { SpaceDetail, SpaceImport, SpaceMap } from './pages/personal/Space';
 
 // 로그인 상태와 역할을 확인해 접근할 화면을 결정한다.
 function Guard({ role, children }) {
@@ -76,9 +77,9 @@ export default function App() {
                 <Route path="/p" element={<Guard role="PERSONAL"><PersonalLayout /></Guard>}>
                     <Route index element={<Home />} />
                     <Route path="documents" element={<Documents />} />
-                    <Route path="space/importing" element={<Navigate to="/p/space" replace />} />
-                    <Route path="space" element={<PendingScreen title="경험 공간" />} />
-                    <Route path="space/:nodeId" element={<PendingScreen title="경험 공간" />} />
+                    <Route path="space/importing" element={<SpaceImport />} />
+                    <Route path="space" element={<SpaceMap />} />
+                    <Route path="space/:nodeId" element={<SpaceDetail />} />
                     <Route path="recommend/progress" element={<RecommendProgress />} />
                     <Route path="recommend" element={<RecommendResult />} />
                     <Route path="recommend/result" element={<RecommendOutcome />} />

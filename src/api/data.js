@@ -60,26 +60,6 @@ export const documents = [
     { documentId: 13, docType: 'PORTFOLIO', title: '포트폴리오_v3.pdf', meta: '8페이지 · 스캔본 · 11.22 업로드', status: 'OCR 완료' },
     { documentId: 15, docType: 'CERTIFICATE', title: '정보처리기사_자격증.jpg', meta: '이미지 증빙 · 11.22 업로드', status: 'OCR 완료' },
 ];
-// ---------------------------------------------------------------- 경험 공간
-export const spaceNodes = [
-    { nodeId: 1, parentId: null, nodeType: 'CATEGORY', category: 'RESUME', title: '이력서', content: '김서윤_이력서_v3.pdf' },
-    { nodeId: 2, parentId: 1, nodeType: 'ITEM', category: 'RESUME', title: '인적사항', content: '연락처 · 희망 직무' },
-    { nodeId: 3, parentId: 1, nodeType: 'ITEM', category: 'RESUME', title: '학력 · 자격증', content: '컴퓨터공학 · 정보처리기사' },
-    { nodeId: 4, parentId: 1, nodeType: 'ITEM', category: 'RESUME', title: '자기소개서', content: '3문항 · 1,820자' },
-    { nodeId: 5, parentId: 1, nodeType: 'ITEM', category: 'RESUME', title: '경력 · 활동', content: 'SW 동아리 · 학회 운영' },
-    { nodeId: 6, parentId: 1, nodeType: 'ITEM', category: 'RESUME', title: '수상', content: '교내 해커톤 우수상' },
-    { nodeId: 20, parentId: null, nodeType: 'CATEGORY', category: 'PORTFOLIO', title: '포트폴리오', content: '포트폴리오_v3.pdf' },
-    { nodeId: 21, parentId: 20, nodeType: 'ITEM', category: 'PORTFOLIO', title: 'Q-Flow', content: '설비 데이터 수집 · p.2~6' },
-    { nodeId: 22, parentId: 20, nodeType: 'ITEM', category: 'PORTFOLIO', title: '모니터링 MVP', content: '공정 대시보드 · p.7~8' },
-    { nodeId: 50, parentId: null, nodeType: 'CATEGORY', category: 'GITHUB', title: 'GitHub', content: '저장소 2개 연결됨' },
-    { nodeId: 51, parentId: 50, nodeType: 'ITEM', category: 'GITHUB', title: 'q-flow', content: 'Java · Spring Boot · 커밋 214 · PR 41' },
-    { nodeId: 52, parentId: 50, nodeType: 'ITEM', category: 'GITHUB', title: 'shop-api', content: 'Java · Spring Boot · 커밋 88' },
-    { nodeId: 60, parentId: 51, nodeType: 'FIELD', category: 'GITHUB', fieldType: 'DESCRIPTION', title: '설명', content: '제조 설비 12종의 측정값을 1분 단위로 수집하는 API 서버', source: 'README' },
-    { nodeId: 61, parentId: 51, nodeType: 'FIELD', category: 'GITHUB', fieldType: 'SKILLS', title: '사용 스킬', content: 'Java, Spring Boot, JPA, MySQL, Redis, Docker', source: 'build.gradle · docker-compose.yml' },
-    { nodeId: 62, parentId: 51, nodeType: 'FIELD', category: 'GITHUB', fieldType: 'ROLE', title: '내 역할', content: '수집 API 설계 · 구현 (3인 팀 중 백엔드)', source: 'README' },
-    { nodeId: 63, parentId: 51, nodeType: 'FIELD', category: 'GITHUB', fieldType: 'PROBLEM_SOLVING', title: '문제 해결', content: '센서 재전송으로 생긴 중복 저장 문제를 고쳤다', source: 'PR #41' },
-    { nodeId: 64, parentId: 51, nodeType: 'FIELD', category: 'GITHUB', fieldType: 'RESULT', title: '성과', content: '공정별 조회 1.2초 → 0.3초', source: 'PR #52' },
-];
 // ---------------------------------------------------------------- 자기소개서
 export const answers = [
     { answerId: 40, questionNo: 1, question: '지원 동기와 문제 해결 경험', charLimit: 1000, parts: [

@@ -182,33 +182,6 @@ export const getRecommendation = () =>
             posting: db.postings.find(posting => posting.postingId === analysis.postingId),
         })));
 
-export const getSpace = () => wait(db.spaceNodes);
-
-export const updateNode = (nodeId, content) => {
-    const node = db.spaceNodes.find(item => item.nodeId === nodeId);
-    if (node) {
-        node.content = content;
-        node.isEdited = true;
-    }
-    return wait(node);
-};
-
-export const addNode = (parentId, title, content) => {
-    const parent = db.spaceNodes.find(node => node.nodeId === parentId);
-    const node = {
-        nodeId: Math.max(...db.spaceNodes.map(item => item.nodeId)) + 1,
-        parentId,
-        nodeType: parent.nodeType === 'CATEGORY' ? 'ITEM' : 'FIELD',
-        category: parent.category,
-        fieldType: 'CUSTOM',
-        title,
-        content,
-        isEdited: true,
-    };
-    db.spaceNodes.push(node);
-    return wait(node);
-};
-
 export const getAnswers = () => wait(db.answers);
 export const getSuggestions = () => wait(db.suggestions);
 

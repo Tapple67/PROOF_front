@@ -1,131 +1,345 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { addNode, getSpace, updateNode } from '../../api/api';
-import { CardHead, PageHead, loginName, useLoad, useToast } from '../../components/ui';
-// 단계별 진행 화면 (P04 · P07 · P08 공용)
-export function Progress({ title, desc, steps, onDone }) {
-    const [i, setI] = useState(0);
+import { Link, useParams } from 'react-router-dom';
+import { getDocuments } from '../../api/api';
+import { getExperiences, importExperiences } from '../../api/experienceApi';
+import { CardHead, PageHead, StableLabel, loginName } from '../../components/ui';
+
+const CATEGORIES = [['RESUME', '이력서'], ['PORTFOLIO', '포트폴리오'], ['GITHUB', 'GitHub']];
+const CATEGORY_LABEL = Object.fromEntries(CATEGORIES);
+
+// 2026-12-17T17:20:00 → 12.17 17:20
+const shortDate = value => `${value.slice(5, 10).replace('-', '.')} ${value.slice(11, 16)}`;
+
+// 화면을 열 때 한 번 불러온다.
+function useFetched(fetcher, failMessage) {
+    const [data, setData] = useState(null);
+    const [error, setError] = useState('');
+
     useEffect(() => {
-        if (i >= steps.length) {
-            const t = setTimeout(onDone, 500);
-            return () => clearTimeout(t);
-        }
-        const t = setTimeout(() => setI(i + 1), 1100);
-        return () => clearTimeout(t);
-    }, [i]); // eslint-disable-line
-    return (<div className="center-box">
-      <h1 style={{ fontSize: 26, color: 'var(--navy-dark)' }}>{title}</h1>
-      <p className="muted">{desc}</p>
-      <div className="progress" style={{ margin: '24px 0 6px' }}><div style={{ width: `${Math.min(100, (i / steps.length) * 100)}%` }}/></div>
-      <div className="small muted" style={{ textAlign: 'right' }}>{Math.min(i, steps.length)} / {steps.length}</div>
-      <div className="steps" style={{ textAlign: 'left' }}>
-        {steps.map((s, k) => (<div key={s} className={`step ${k < i ? 'done' : k === i ? 'now' : ''}`}><span className="dot">{k < i ? '✓' : ''}</span>{s}</div>))}
-      </div>
-    </div>);
+        let active = true;
+
+        fetcher()
+            .then(items => { if (active) setData(items ?? []); })
+            .catch(failure => { if (active) setError(failure.message || failMessage); });
+
+        return () => { active = false; };
+    }, [fetcher, failMessage]);
+
+    return [data, error];
 }
-// P04 · 경험 공간으로 옮기는 중 (SPACE-01 → SPACE-02 SSE)
-export function SpaceImporting() {
-    const nav = useNavigate();
-    return <Progress title="경험 공간으로 옮기는 중이에요" desc="자료 5개를 이력서 · 포트폴리오 · GitHub으로 나눠 정리하고 있어요." steps={['GitHub · q-flow — README · 코드 · PR 읽기', 'GitHub · shop-api — 저장소 구조 읽기', '김서윤_이력서_v3.pdf — 항목 나누기', '포트폴리오_v3.pdf — 프로젝트별로 나누기 (OCR)', '정보처리기사_자격증.jpg — 자격증 추가']} onDone={() => nav('/p/space')}/>;
-}
-// P05 · 경험 공간 · 마인드맵 (SPACE-03)
-export function SpaceMap() {
-    const nav = useNavigate();
-    const [nodes] = useLoad(getSpace);
-    const [filter, setFilter] = useState('ALL');
-    if (!nodes)
-        return null;
-    const cats = nodes.filter(n => n.nodeType === 'CATEGORY' && (filter === 'ALL' || n.category === filter));
-    const kids = (id) => nodes.filter(n => n.parentId === id && n.nodeType === 'ITEM');
-    const W = 1200, H = 620, cx = W / 2, cy = H / 2;
-    // 이력서는 왼쪽, 나머지는 오른쪽에 배치
-    const left = cats.filter(c => c.category === 'RESUME'), right = cats.filter(c => c.category !== 'RESUME');
-    const placed = [], lines = [];
-    const side = (list, dir) => {
-        list.forEach((c, ci) => {
-            const y = list.length === 1 ? cy : 150 + ci * ((H - 300) / (list.length - 1));
-            const x = cx + dir * 260;
-            placed.push({ n: c, x, y });
-            lines.push([cx + dir * 85, cy, x - dir * 75, y]);
-            const ks = kids(c.nodeId), total = ks.length + (dir === 1 ? 1 : 0);
-            const span = Math.min(H - 80, total * 82), y0 = y - span / 2 + 41;
-            ks.forEach((k, ki) => { const ky = Math.max(45, Math.min(H - 45, y0 + ki * 82)); placed.push({ n: k, x: cx + dir * 490, y: ky }); lines.push([x + dir * 75, y, cx + dir * 400, ky]); });
+
+const useExperiences = () => useFetched(getExperiences, '경험 공간을 불러오지 못했어요.');
+
+const LoadState = ({ error }) => (
+    <div className="card">
+        <div className="empty" role={error ? 'alert' : 'status'}>{error || '경험 공간을 불러오는 중이에요.'}</div>
+    </div>
+);
+
+// ---------------------------------------------------------------- 마인드맵
+const MAP_WIDTH = 1200;
+const ROW_HEIGHT = 76;
+const GROUP_GAP = 28;
+const CATEGORY_X = 220;
+const ITEM_X = 470;
+
+// 이력서는 왼쪽, 포트폴리오와 GitHub은 오른쪽에 두고 항목 수만큼 높이를 늘린다.
+// 분류가 하나뿐이면 한쪽으로 쏠리지 않게 항목을 양쪽에 나누고, 분류 이름은 가운데에 적는다.
+function layout(categories, nodes) {
+    const itemsOf = category => nodes.filter(node => node.parentId === category.experienceId);
+    let sides;
+
+    if (categories.length === 1) {
+        const items = itemsOf(categories[0]);
+        const half = Math.ceil(items.length / 2);
+        sides = [[{ items: items.slice(0, half) }], [{ items: items.slice(half) }]];
+    } else {
+        const groups = categories.map(category => ({ category, items: itemsOf(category) }));
+        sides = [
+            groups.filter(group => group.category.category === 'RESUME'),
+            groups.filter(group => group.category.category !== 'RESUME'),
+        ];
+    }
+
+    const heightOf = groups => groups.reduce(
+        (sum, group) => sum + group.items.length * ROW_HEIGHT, Math.max(0, groups.length - 1) * GROUP_GAP);
+    const height = Math.max(400, ...sides.map(groups => heightOf(groups) + 60));
+    const center = MAP_WIDTH / 2;
+    const placed = [];
+    const lines = [];
+
+    sides.forEach((groups, index) => {
+        const side = index === 0 ? -1 : 1;
+        let top = (height - heightOf(groups)) / 2;
+
+        groups.forEach(({ category, items }) => {
+            let from = [center + side * 85, height / 2];
+
+            if (category) {
+                const x = center + side * CATEGORY_X;
+                const y = top + (items.length * ROW_HEIGHT) / 2;
+                placed.push({ node: category, x, y });
+                lines.push([...from, x - side * 75, y]);
+                from = [x + side * 75, y];
+            }
+            items.forEach((item, row) => {
+                const y = top + (row + 0.5) * ROW_HEIGHT;
+                placed.push({ node: item, x: center + side * ITEM_X, y });
+                lines.push([...from, center + side * (ITEM_X - 115), y]);
+            });
+            top += items.length * ROW_HEIGHT + GROUP_GAP;
         });
-    };
-    side(left, -1);
-    side(right, 1);
-    const curve = ([x1, y1, x2, y2]) => `M${x1} ${y1} C${(x1 + x2) / 2} ${y1}, ${(x1 + x2) / 2} ${y2}, ${x2} ${y2}`;
-    const count = (c) => nodes.filter(n => n.category === c && n.nodeType === 'ITEM').length;
-    return (<>
-      <PageHead title="경험 공간" desc="이력서 · 포트폴리오 · GitHub을 한눈에 보고 바로 고칠 수 있어요. 노드를 누르면 내용을 편집해요.">
-        <button className="btn" onClick={() => nav('/p/space/importing')}>자료 다시 가져오기</button>
-        <button className="btn primary" onClick={() => nav('/p/recommend/progress')}>공고 추천 받기</button>
-      </PageHead>
-      <div className="row" style={{ marginBottom: 18 }}>
-        <div className="tabs" style={{ margin: 0 }}>
-          {[['ALL', '전체'], ['RESUME', `이력서 · ${count('RESUME')}`], ['PORTFOLIO', `포트폴리오 · ${count('PORTFOLIO')}`], ['GITHUB', `GitHub · ${count('GITHUB')}`]].map(([k, l]) => <button key={k} className={`tab ${filter === k ? 'on' : ''}`} onClick={() => setFilter(k)}>{l}</button>)}
-        </div>
-        <span className="spacer"/><span className="small muted">마지막 수정 11.25 17:55 · 자료 5개 기준</span>
-      </div>
-      <div className="mindmap">
-        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">{lines.map((l, i) => <path key={i} d={curve(l)} fill="none" stroke="#c9d6e3" strokeWidth="1.5"/>)}</svg>
-        <div className="node root" style={{ left: '50%', top: '50%' }}>{loginName('김서윤')}<div className="s">신입 백엔드 개발자</div></div>
-        {placed.map(({ n, x, y }) => (<div key={n.nodeId} className={`node ${n.nodeType === 'CATEGORY' ? 'cat' : ''}`} style={{ left: `${(x / W) * 100}%`, top: y }} onClick={() => n.nodeType === 'ITEM' && nav(`/p/space/${n.nodeId}`)}>
-            {n.title}{n.isEdited && <span className="badge b-yellow" style={{ marginLeft: 6 }}>수정됨</span>}<div className="s">{n.content}</div>
-          </div>))}
-        {right.some(c => c.category === 'GITHUB') && <div className="node add" style={{ left: `${((cx + 490) / W) * 100}%`, top: H - 50 }} onClick={() => nav('/p/documents')}>+ 프로젝트 추가</div>}
-      </div>
-      <div className="grid-2" style={{ marginTop: 18 }}>
-        <div className="info"><span className="i">i</span><div><b>노드를 눌러 바로 고쳐요</b>고친 내용은 다음 공고 추천과 자기소개서 첨삭부터 반영돼요.</div></div>
-        <Link to="/p/recommend" className="info"><span className="i">i</span><div><b>경험 공간 기준으로 공고를 추천해요</b>매칭률이 높은 공고부터 보여줘요.</div><span className="spacer"/>→</Link>
-      </div>
-    </>);
+    });
+
+    return { height, placed, lines };
 }
-const FIELD_LABEL = { DESCRIPTION: '설명', SKILLS: '사용 스킬', ROLE: '내 역할', PROBLEM_SOLVING: '문제 해결', RESULT: '성과', CUSTOM: '직접 추가' };
-// P06 · 경험 공간 · 프로젝트 편집 (SPACE-04 · 05 · 06)
-export function SpaceEdit() {
+
+const curve = ([x1, y1, x2, y2]) =>
+    `M${x1} ${y1} C${(x1 + x2) / 2} ${y1}, ${(x1 + x2) / 2} ${y2}, ${x2} ${y2}`;
+
+function MindMap({ categories, nodes }) {
+    const { height, placed, lines } = layout(categories, nodes);
+
+    return (
+        <div className="mindmap">
+            <div className="canvas" style={{ height }}>
+                <svg viewBox={`0 0 ${MAP_WIDTH} ${height}`} preserveAspectRatio="none" aria-hidden="true">
+                    {lines.map((line, index) => (
+                        <path key={index} d={curve(line)} fill="none" stroke="#c9d6e3" strokeWidth="1.5" />
+                    ))}
+                </svg>
+                <div className="node root" style={{ left: '50%', top: '50%' }}>
+                    {loginName('나')}
+                    {categories.length === 1 && <div className="s">{categories[0].title}</div>}
+                </div>
+                {placed.map(({ node, x, y }) => {
+                    const style = { left: `${(x / MAP_WIDTH) * 100}%`, top: y };
+
+                    if (node.nodeType === 'CATEGORY') {
+                        return <div key={node.experienceId} className="node cat" style={style}>{node.title}</div>;
+                    }
+                    return (
+                        <Link
+                            key={node.experienceId}
+                            to={`/p/space/${node.experienceId}`}
+                            className="node item"
+                            style={style}
+                            title={node.title}
+                        >
+                            <span className="t">{node.title}</span>
+                            {node.content && <span className="s">{node.content}</span>}
+                        </Link>
+                    );
+                })}
+            </div>
+        </div>
+    );
+}
+
+export function SpaceMap() {
+    const [nodes, error] = useExperiences();
+    const [filter, setFilter] = useState('ALL');
+
+    const items = (nodes ?? []).filter(node => node.nodeType === 'ITEM');
+    const count = category => items.filter(item => item.category === category).length;
+    const categories = (nodes ?? []).filter(node =>
+        node.nodeType === 'CATEGORY' && count(node.category) > 0 && (filter === 'ALL' || node.category === filter));
+    const lastUpdated = (nodes ?? []).map(node => node.updatedAt).filter(Boolean).sort().at(-1);
+
+    return (
+        <>
+            <PageHead title="경험 공간" desc="올린 자료를 경험별로 정리해 보여드려요. 항목을 누르면 자세한 내용을 볼 수 있어요.">
+                <Link className="btn primary" to="/p/space/importing">자료에서 가져오기</Link>
+            </PageHead>
+
+            {nodes === null ? <LoadState error={error} /> : items.length === 0 ? (
+                <div className="card">
+                    <div className="empty">
+                        <p>아직 정리한 경험이 없어요. 올린 자료에서 가져와 주세요.</p>
+                        <Link className="btn" to="/p/space/importing">자료에서 가져오기</Link>
+                    </div>
+                </div>
+            ) : (
+                <>
+                    <div className="row" style={{ marginBottom: 18 }}>
+                        <div className="tabs" style={{ margin: 0 }}>
+                            {[['ALL', '전체', items.length], ...CATEGORIES.map(([key, label]) => [key, label, count(key)])]
+                                .map(([key, label, total]) => (
+                                    <button
+                                        key={key}
+                                        type="button"
+                                        className={`tab ${filter === key ? 'on' : ''}`}
+                                        aria-pressed={filter === key}
+                                        onClick={() => setFilter(key)}
+                                    >
+                                        {label} · {total}
+                                    </button>
+                                ))}
+                        </div>
+                        <span className="spacer" />
+                        {lastUpdated && <span className="small muted">마지막 정리 {shortDate(lastUpdated)}</span>}
+                    </div>
+                    {categories.length > 0
+                        ? <MindMap categories={categories} nodes={nodes} />
+                        : <div className="card"><div className="empty">{CATEGORY_LABEL[filter]}에 정리한 경험이 없어요.</div></div>}
+                </>
+            )}
+        </>
+    );
+}
+
+// ---------------------------------------------------------------- 자료에서 가져오기
+const STEP_TEXT = { wait: '기다리는 중', now: '경험별로 정리하는 중…', done: '가져왔어요' };
+
+export function SpaceImport() {
+    const [documents, error] = useFetched(getDocuments, '자료를 불러오지 못했어요.');
+    const [unchecked, setUnchecked] = useState([]);
+    const [steps, setSteps] = useState({}); // documentId → { state, message }
+    const [running, setRunning] = useState(false);
+
+    const items = (documents ?? []).filter(doc => CATEGORY_LABEL[doc.docType]);
+    const isReady = doc => doc.latestVersion?.parseStatus === 'DONE';
+    const selected = items.filter(doc => isReady(doc) && !unchecked.includes(doc.documentId));
+    const finished = !running && Object.keys(steps).length > 0;
+
+    const toggle = id => setUnchecked(ids => (ids.includes(id) ? ids.filter(item => item !== id) : [...ids, id]));
+    const setStep = (id, state, message) => setSteps(current => ({ ...current, [id]: { state, message } }));
+
+    // Gemini 요청이 몰리지 않게 자료를 하나씩 차례로 정리한다.
+    async function start() {
+        setRunning(true);
+        setSteps(Object.fromEntries(selected.map(doc => [doc.documentId, { state: 'wait' }])));
+
+        for (const doc of selected) {
+            setStep(doc.documentId, 'now');
+            try {
+                await importExperiences(doc.documentId);
+                setStep(doc.documentId, 'done');
+            } catch (failure) {
+                setStep(doc.documentId, 'failed', failure.message || '가져오지 못했어요.');
+            }
+        }
+        setRunning(false);
+    }
+
+    return (
+        <div className="pf-narrow">
+            <PageHead title="자료에서 가져오기" desc="자료마다 가장 최신 버전을 읽어 경험별로 나눠요. 자료가 많으면 시간이 조금 걸려요.">
+                <Link to="/p/space" className="btn">경험 공간으로</Link>
+            </PageHead>
+
+            <div className="card">
+                {documents === null ? (
+                    <div className="empty" role={error ? 'alert' : 'status'}>{error || '자료를 불러오는 중이에요.'}</div>
+                ) : items.length === 0 ? (
+                    <div className="empty">
+                        <p>가져올 자료가 없어요. 이력서나 포트폴리오를 먼저 올려 주세요.</p>
+                        <Link className="btn" to="/p/documents">자료 올리러 가기</Link>
+                    </div>
+                ) : (
+                    <>
+                        <div className="steps" style={{ marginTop: 0 }} aria-live="polite">
+                            {items.map(doc => {
+                                const step = steps[doc.documentId];
+                                const checked = selected.includes(doc);
+
+                                return (
+                                    <label key={doc.documentId} className={`step ${step?.state ?? ''}`}>
+                                        {step && step.state !== 'failed' ? (
+                                            <span className="dot">{step.state === 'done' ? '✓' : ''}</span>
+                                        ) : (
+                                            <input
+                                                type="checkbox"
+                                                checked={checked}
+                                                disabled={running || !isReady(doc)}
+                                                onChange={() => toggle(doc.documentId)}
+                                            />
+                                        )}
+                                        <span className="badge b-blue">{CATEGORY_LABEL[doc.docType]}</span>
+                                        <b>{doc.title}</b>
+                                        <span className="spacer" />
+                                        <span className="small muted" style={step?.state === 'failed' ? { color: 'var(--red)' } : undefined}>
+                                            {step ? step.message ?? STEP_TEXT[step.state]
+                                                : !isReady(doc) ? '아직 읽지 못한 자료예요' : ''}
+                                        </span>
+                                    </label>
+                                );
+                            })}
+                        </div>
+                        <div className="row" style={{ marginTop: 18 }}>
+                            <span className="small muted">다시 가져오면 그 자료에서 정리한 경험이 새 내용으로 바뀌어요.</span>
+                            <span className="spacer" />
+                            {finished && <Link className="btn primary" to="/p/space">결과 보기</Link>}
+                            <button
+                                type="button"
+                                className={`btn ${finished ? '' : 'primary'}`}
+                                disabled={running || selected.length === 0}
+                                onClick={start}
+                            >
+                                <StableLabel
+                                    labels={['가져오기', '가져오는 중…', '다시 가져오기']}
+                                    current={running ? '가져오는 중…' : finished ? '다시 가져오기' : '가져오기'}
+                                />
+                            </button>
+                        </div>
+                    </>
+                )}
+            </div>
+        </div>
+    );
+}
+
+// ---------------------------------------------------------------- 경험 자세히 보기
+export function SpaceDetail() {
     const { nodeId } = useParams();
     const id = Number(nodeId);
-    const [nodes, reload] = useLoad(getSpace);
-    const [draft, setDraft] = useState({});
-    const [newTitle, setNewTitle] = useState('');
-    const [toast, show] = useToast();
-    if (!nodes)
-        return null;
-    const item = nodes.find(n => n.nodeId === id);
-    if (!item)
-        return <div className="empty">노드를 찾을 수 없어요</div>;
-    const fields = nodes.filter(n => n.parentId === id);
-    const save = async () => {
-        for (const [k, v] of Object.entries(draft))
-            await updateNode(Number(k), v);
-        setDraft({});
-        reload();
-        show('저장했어요. 다음 추천 · 분석부터 반영돼요 (SPACE-06)');
-    };
-    return (<>
-      <PageHead title={`경험 공간 · ${item.title}`} desc={`${item.category === 'GITHUB' ? 'GitHub' : item.category === 'PORTFOLIO' ? '포트폴리오' : '이력서'} › ${item.title} · ${item.content ?? ''}`}>
-        <Link to="/p/space" className="btn">마인드맵으로</Link>
-        <button className="btn primary" disabled={!Object.keys(draft).length} onClick={save}>저장</button>
-      </PageHead>
-      <div className="split">
-        <div className="card">
-          <CardHead title="세부 내용" sub="원본 위치를 같이 남겨서 근거로 써요"/>
-          {fields.length === 0 && <div className="empty">세부 내용이 아직 없어요. 아래에서 추가해 주세요.</div>}
-          {fields.map(f => (<div key={f.nodeId} className="field">
-              <label className="row"><b style={{ color: 'var(--ink)' }}>{FIELD_LABEL[f.fieldType ?? 'CUSTOM']}</b>{f.source && <span className="small muted">원본 · {f.source}</span>}
-                {f.isEdited && <span className="badge b-yellow">직접 수정</span>}</label>
-              <textarea className="input" style={{ minHeight: 64 }} value={draft[f.nodeId] ?? f.content ?? ''} onChange={e => setDraft({ ...draft, [f.nodeId]: e.target.value })}/>
-            </div>))}
-          <div className="row"><input className="input" placeholder="새 항목 제목 (예: 배운 점)" value={newTitle} onChange={e => setNewTitle(e.target.value)}/>
-            <button className="btn" disabled={!newTitle} onClick={async () => { await addNode(id, newTitle, ''); setNewTitle(''); reload(); }}>+ 항목 추가</button></div>
+    const [nodes, error] = useExperiences();
+
+    if (nodes === null) return <LoadState error={error} />;
+
+    const item = nodes.find(node => node.experienceId === id && node.nodeType === 'ITEM');
+    if (!item) {
+        return (
+            <div className="card">
+                <div className="empty">
+                    <p>경험을 찾을 수 없어요.</p>
+                    <Link className="btn" to="/p/space">경험 공간으로</Link>
+                </div>
+            </div>
+        );
+    }
+
+    const fields = nodes.filter(node => node.parentId === id);
+
+    return (
+        <div className="pf-narrow">
+            <PageHead title={item.title} desc={item.content}>
+                <Link to="/p/space" className="btn">마인드맵으로</Link>
+            </PageHead>
+
+            <div className="card">
+                <CardHead
+                    title={CATEGORY_LABEL[item.category]}
+                    sub={item.sourceLocation && `원본 · ${item.sourceLocation}`}
+                />
+                {fields.length === 0 ? (
+                    <div className="empty">세부 내용이 없어요.</div>
+                ) : (
+                    <dl className="space-detail">
+                        {fields.map(field => (
+                            <div key={field.experienceId}>
+                                <dt>{field.title}</dt>
+                                <dd>
+                                    {field.fieldType === 'SKILLS'
+                                        ? (field.content ?? '').split(',').map(skill => skill.trim()).filter(Boolean)
+                                            .map(skill => <span key={skill} className="badge b-blue">{skill}</span>)
+                                        : field.content}
+                                </dd>
+                            </div>
+                        ))}
+                    </dl>
+                )}
+            </div>
         </div>
-        <div className="col">
-          <div className="card"><CardHead title="이 경험이 쓰인 곳"/>
-            <div className="kv"><dt>채용 공고</dt><dd>3곳 · 근거로 사용</dd><dt>자소서 첨삭</dt><dd>모노랩스 문항 1</dd></div></div>
-          <div className="info"><span className="i">i</span><div><b>대신 지어내지 않아요</b>여기에 적힌 기록만 매칭 근거와 첨삭 근거로 써요.</div></div>
-        </div>
-      </div>
-      {toast}
-    </>);
+    );
 }

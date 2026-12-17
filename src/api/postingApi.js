@@ -1,8 +1,9 @@
 import { request } from './http';
 
-// 게시 중인 공고를 최신순으로 한 페이지씩 받는다. page는 0부터 시작하고 size는 최대 100이다.
-export function getPostingPage(page, size) {
-    const params = new URLSearchParams({ page, size });
+// 게시 중인 공고를 한 페이지씩 받는다. page는 0부터 시작하고 size는 최대 100이다.
+// filters: keyword, jobCategory, careerLevel, employmentType, sort(LATEST · DEADLINE) 중 필요한 것만 넘긴다.
+export function getPostingPage(page, size, filters = {}) {
+    const params = new URLSearchParams({ page, size, ...filters });
     return request('/api/v1/postings1?' + params);
 }
 

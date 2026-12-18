@@ -259,7 +259,7 @@ export default function Documents() {
     }
 
     async function deleteDocument(doc) {
-        if (!window.confirm(`"${doc.title}" 자료를 삭제할까요?`)) return;
+        if (!window.confirm(`"${doc.title}" 자료를 삭제할까요?\n이 자료로 받은 매칭·추천 결과, 첨삭 결과, 경험 공간의 내용도 함께 지워져요.`)) return;
         setBusy(true);
         setActionError('');
         try {

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { getApplicationDetail, getPostingApplications, readRegCert, setApplicationStatus, signUpCompany, verifyBusiness } from '../../api/api';
-import { createPosting, deletePosting, extractPosting, getCompanyPosting, getCompanyPostings, updatePosting } from '../../api/postingApi';
+import { closePosting, createPosting, deletePosting, extractPosting, getCompanyPosting, getCompanyPostings, updatePosting } from '../../api/postingApi';
 import { EvidenceList } from '../../components/Evidence';
 import PostingOriginalFile from '../../components/PostingOriginalFile';
 import { CardHead, Logo, MessageSlot, PageHead, Rate, StableLabel, loginCompanyName, useToast } from '../../components/ui';
@@ -457,6 +457,7 @@ export function CompanyHome() {
     // 삭제 실패는 화면 아래에 잠깐 띄운다 (목록 위에 문구가 끼어들어 표가 밀리지 않게)
     const [toast, showToast] = useToast();
     const [deletingId, setDeletingId] = useState(null);
+    const [closingId, setClosingId] = useState(null);
     const [filter, setFilter] = useState('ALL');
 
     useEffect(() => {
@@ -515,9 +516,31 @@ export function CompanyHome() {
         .map(([status, label]) => [status, label, inTab(status).length])
         .filter(([status, , count]) => status !== 'HIDDEN' || count > 0);
 
+    async function closeOwnPosting(posting) {
+        if (closingId !== null || deletingId !== null) return;
+        if (!window.confirm(`‘${posting.title}’ 공고를 마감할까요?\n구직자 목록과 추천에서 빠지고 더 이상 지원을 받지 않아요. 지원자 기록은 그대로 남아요.\n마감한 공고는 다시 열거나 수정할 수 없어요.`)) return;
+
+        setClosingId(posting.id);
+
+        try {
+            await closePosting(posting.id);
+            setPostings(items => items.map(item => item.id === posting.id ? { ...item, status: 'CLOSED' } : item));
+            showToast('공고를 마감했어요.');
+        } catch (error) {
+            showToast(error.message || '공고를 마감하지 못했어요.');
+        } finally {
+            setClosingId(null);
+        }
+    }
+
     async function removePosting(posting) {
         if (deletingId !== null) return;
-        if (!window.confirm(`‘${posting.title}’ 공고를 삭제할까요?`)) return;
+        // 지원 기록은 지원자와 기업 모두에게 필요해서, 지원자가 있는 공고는 서버도 삭제를 막는다.
+        if (posting.applicantCount > 0) {
+            showToast('지원자가 있는 공고는 삭제할 수 없어요. 마감해 주세요.');
+            return;
+        }
+        if (!window.confirm(`‘${posting.title}’ 공고를 삭제할까요?\n요건과 이 공고로 계산한 매칭 결과도 함께 지워져요.`)) return;
 
         setDeletingId(posting.id);
 
@@ -572,8 +595,10 @@ export function CompanyHome() {
                                 key={posting.id}
                                 posting={posting}
                                 deleting={deletingId === posting.id}
-                                disabled={deletingId !== null}
+                                closing={closingId === posting.id}
+                                disabled={deletingId !== null || closingId !== null}
                                 onDelete={() => removePosting(posting)}
+                                onClose={() => closeOwnPosting(posting)}
                             />
                         ))}
                     </>
@@ -583,7 +608,7 @@ export function CompanyHome() {
     );
 }
 
-function CompanyPostingRow({ posting, deleting, disabled, onDelete }) {
+function CompanyPostingRow({ posting, deleting, closing, disabled, onDelete, onClose }) {
     const status = shownStatus(posting);
     const draft = status === 'DRAFT';
     const [label, badge] = POSTING_STATUS[status] ?? [status, 'b-gray'];
@@ -624,7 +649,13 @@ function CompanyPostingRow({ posting, deleting, disabled, onDelete }) {
                 ) : (
                     <>
                         <Link to={`/c/applicants?postingId=${posting.id}`} className="btn primary">지원자 보기</Link>
-                        <Link to={editPath} className="btn">수정</Link>
+                        {/* 직접 마감한 공고는 서버가 수정을 막는다. 마감일이 지난 공고는 마감일을 고쳐 다시 열 수 있다. */}
+                        {posting.status !== 'CLOSED' && <Link to={editPath} className="btn">수정</Link>}
+                        {status === 'OPEN' && (
+                            <button type="button" className="btn" disabled={disabled} onClick={onClose}>
+                                <StableLabel labels={['마감하기', '마감 중…']} current={closing ? '마감 중…' : '마감하기'} />
+                            </button>
+                        )}
                     </>
                 )}
                 <button type="button" className="btn" disabled={disabled} onClick={onDelete}>

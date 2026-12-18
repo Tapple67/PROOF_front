@@ -59,6 +59,11 @@ export function updatePosting(postingId, posting, file) {
     });
 }
 
+// 게시 중인 공고를 마감한다. 지원자 기록은 그대로 남는다.
+export function closePosting(postingId) {
+    return request('/api/v1/company/postings/' + postingId + '/close', { method: 'POST' });
+}
+
 export function deletePosting(postingId) {
     return request('/api/v1/postings3/' + postingId, { method: 'DELETE' });
 }

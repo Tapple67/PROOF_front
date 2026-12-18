@@ -343,8 +343,12 @@ function ResumeFeedbackPage({ initialPostingId, initialDocumentId, initialVersio
                         {resumeText && (
                             <section style={{ marginBottom: 16 }}>
                                 <h3>이력서에서 추출한 자기소개</h3>
-                                <div className="quote" style={{ whiteSpace: 'pre-wrap', marginTop: 8 }}>
-                                    {resumeText}
+                                <div className="quote cl-text" style={{ marginTop: 8 }}>
+                                    {resumeText.split(/\n{2,}/).map(block => block.trim()).filter(Boolean).map((block, index) =>
+                                        isHeading(block)
+                                            ? <b key={index} className="cl-q">{block}</b>
+                                            : <p key={index}>{block}</p>
+                                    )}
                                 </div>
                             </section>
                         )}
@@ -361,6 +365,7 @@ function ResumeFeedbackPage({ initialPostingId, initialDocumentId, initialVersio
 
             <MessageSlot style={{ margin: '10px 0' }}>
                 {feedbackError && <p role="alert" style={{ color: 'var(--red)' }}>{feedbackError}</p>}
+                {submitting && <p role="status" className="small muted">첨삭 중이에요. 보통 10~20초 걸려요.</p>}
                 {loadingSaved && <p role="status">저장된 첨삭을 확인하는 중이에요.</p>}
             </MessageSlot>
 
@@ -403,10 +408,13 @@ function FeedbackResult({ feedback }) {
                             {item.afterText && (
                                 <>
                                     <span className="small muted">{item.beforeText ? '추천 문장' : '추가하면 좋은 문장'}</span>
-                                    <span className="add">{item.afterText}</span>
+                                    <div className="add with-copy">
+                                        <span>{item.afterText}</span>
+                                        <CopyButton text={item.afterText} />
+                                    </div>
                                 </>
                             )}
-                            <span className="small muted">{item.description}</span>
+                            <p className="small muted why">{item.description}</p>
                         </div>
                     );
                 })}
@@ -445,5 +453,32 @@ function FeedbackResult({ feedback }) {
                 )}
             </section>
         </>
+    );
+}
+
+// 문항 번호로 시작하거나, '성장과정'처럼 짧고 마침표로 끝나지 않는 줄은 문항 제목으로 본다.
+function isHeading(block) {
+    return block.length < 40
+        && (/^\d{1,2}[.)]\s/.test(block) || !/[.!?…。"'”’)\]]$/.test(block));
+}
+
+// 추천 문장을 클립보드에 복사하고 잠깐 '복사됨'을 보여 준다.
+function CopyButton({ text }) {
+    const [copied, setCopied] = useState(false);
+
+    async function copy() {
+        try {
+            await navigator.clipboard.writeText(text);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1500);
+        } catch {
+            // 권한이 없으면 복사만 건너뛴다. 사용자는 직접 드래그해 복사할 수 있다.
+        }
+    }
+
+    return (
+        <button className="btn" type="button" onClick={copy}>
+            {copied ? '복사됨' : '복사'}
+        </button>
     );
 }

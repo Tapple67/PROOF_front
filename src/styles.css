@@ -603,3 +603,16 @@ html:has(.role-page) { background: #0f1e2e; }
 /* 추천 단계 — 지금 단계만 굵게 바뀌어도 폭이 같도록 굵은 글자 폭만큼 보이지 않는 자리를 잡는다 */
 .pf-steps .label { display: inline-flex; flex-direction: column; }
 .pf-steps .label::after { content: attr(data-label); font-weight: 700; height: 0; overflow: hidden; visibility: hidden; }
+
+/* 자기소개서 첨삭 화면 */
+.cl-text { font-size: 14px; line-height: 1.75; max-height: 400px; overflow-y: auto; padding: 14px 18px; }
+.cl-text p { margin: 0 0 12px; }
+.cl-text p:last-child { margin-bottom: 0; }
+.cl-q { display: block; margin: 14px 0 6px; color: var(--navy); }
+.cl-q:first-child { margin-top: 0; }
+.req .del { text-decoration: none; border-left: 3px solid var(--red); line-height: 1.7; }
+.req .add { border-left: 3px solid var(--green); line-height: 1.7; }
+.req .add.with-copy { display: flex; align-items: center; gap: 12px; }
+.req .add.with-copy span { flex: 1; }
+.req .add .btn { padding: 4px 10px; font-size: 12px; flex-shrink: 0; }
+.req .why { margin: 8px 0 0; }

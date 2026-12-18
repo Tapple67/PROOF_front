@@ -39,10 +39,13 @@
 
 /* 대화창 */
 .cb-panel {
+  position: relative;
   display: flex;
   flex-direction: column;
   width: 392px;
   height: min(640px, calc(100vh - 120px));
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 16px;
@@ -57,6 +60,9 @@
   padding: 16px 16px 14px 18px;
   background: var(--navy);
   color: #fff;
+  cursor: move;
+  user-select: none;
+  touch-action: none;
 }
 .cb-head-face {
   width: 52px;
@@ -83,6 +89,30 @@
 }
 .cb-head-actions button:hover { background: rgba(255, 255, 255, 0.24); }
 
+/* 크기 조절 손잡이 (왼쪽 위 모서리) */
+.cb-resize {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  width: 20px;
+  height: 20px;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+.cb-resize::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 8px;
+  height: 8px;
+  border-top: 2px solid rgba(255, 255, 255, 0.55);
+  border-left: 2px solid rgba(255, 255, 255, 0.55);
+  border-top-left-radius: 3px;
+}
+.cb-resize:hover::before { border-color: #fff; }
+
 /* 메시지 */
 .cb-msgs {
   flex: 1;
@@ -104,7 +134,7 @@
   background: var(--blue-weak);
   object-fit: contain;
 }
-.cb-bot-col { display: flex; flex-direction: column; gap: 6px; max-width: 290px; }
+.cb-bot-col { display: flex; flex-direction: column; gap: 6px; max-width: 82%; }
 .cb-bubble {
   padding: 10px 14px;
   border-radius: 14px;
@@ -121,7 +151,7 @@
 }
 .cb-bot strong { color: var(--navy); }
 .cb-user {
-  max-width: 260px;
+  max-width: 75%;
   border-top-right-radius: 4px;
   background: var(--blue);
   color: #fff;
@@ -270,5 +300,7 @@
 @media (max-width: 520px) {
   .cb { right: 12px; bottom: 12px; left: 12px; }
   .cb-panel { width: 100%; height: calc(100vh - 100px); }
+  .cb-head { cursor: default; }
+  .cb-resize { display: none; }
   .cb-teaser-raccoon img { width: 72px; }
 }

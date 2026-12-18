@@ -60,6 +60,32 @@ const MAX_HISTORY = 10;
 const TEASER_DELAY = 2500;
 const SLOW_AFTER = 8000; // 이 시간이 지나도 답이 없으면 안내 문구를 바꾼다
 
+// 대화창 위치·크기 (헤더를 끌어 옮기고, 왼쪽 위 모서리를 끌어 크기를 바꾼다)
+const PANEL_MIN = { w: 320, h: 420 };
+const EDGE = 8; // 화면 가장자리와 띄울 최소 간격
+const PANEL_KEY = 'proof.chatbot.panel';
+const NARROW = 520; // 이 폭 이하(모바일)에서는 화면에 꽉 차게 두고 옮기지 않는다
+
+function loadPanel() {
+    try {
+        return { x: 0, y: 0, w: null, h: null, ...JSON.parse(localStorage.getItem(PANEL_KEY) || '{}') };
+    } catch {
+        return { x: 0, y: 0, w: null, h: null };
+    }
+}
+
+function savePanel(panel) {
+    try {
+        localStorage.setItem(PANEL_KEY, JSON.stringify(panel));
+    } catch {
+        // 저장이 막혀 있어도 이번 화면에서는 그대로 쓴다
+    }
+}
+
+function clamp(value, min, max) {
+    return Math.min(Math.max(value, min), Math.max(min, max));
+}
+
 function displayName(role) {
     const user = getLoginUser();
     if (role === 'COMPANY') {
@@ -94,8 +120,13 @@ export default function ChatbotWidget({ role }) {
     const [teaser, setTeaser] = useState(false);
     const [slow, setSlow] = useState(false);
 
+    const [panel, setPanel] = useState(loadPanel);
+    const [narrow, setNarrow] = useState(() => window.innerWidth <= NARROW);
+
     const listRef = useRef(null);
     const inputRef = useRef(null);
+    const panelRef = useRef(null);
+    const dragRef = useRef(null);
     const location = useLocation();
     const navigate = useNavigate();
 
@@ -139,6 +170,76 @@ export default function ChatbotWidget({ role }) {
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
     }, [open]);
+
+    // 창 크기가 바뀌어 대화창이 화면 밖으로 나가면 원래 자리로 돌린다
+    useEffect(() => {
+        function onResize() {
+            setNarrow(window.innerWidth <= NARROW);
+            const rect = panelRef.current?.getBoundingClientRect();
+            if (rect && (rect.left < 0 || rect.top < 0 || rect.right > window.innerWidth || rect.bottom > window.innerHeight)) {
+                setPanel(p => {
+                    const next = { ...p, x: 0, y: 0 };
+                    savePanel(next);
+                    return next;
+                });
+            }
+        }
+        window.addEventListener('resize', onResize);
+        return () => window.removeEventListener('resize', onResize);
+    }, []);
+
+    // 헤더(옮기기)나 왼쪽 위 모서리(크기)를 누르면 시작
+    function startDrag(e, mode) {
+        if (narrow || e.button !== 0) return;
+        if (mode === 'move' && e.target.closest('button')) return;
+        const rect = panelRef.current.getBoundingClientRect();
+        dragRef.current = { mode, sx: e.clientX, sy: e.clientY, start: { ...panel, w: rect.width, h: rect.height }, rect };
+        e.currentTarget.setPointerCapture(e.pointerId);
+        e.preventDefault();
+    }
+
+    function onDrag(e) {
+        const drag = dragRef.current;
+        if (!drag) return;
+        const dx = e.clientX - drag.sx;
+        const dy = e.clientY - drag.sy;
+        const { start, rect } = drag;
+
+        if (drag.mode === 'move') {
+            // 화면 밖으로 나가지 않게 이동 범위를 막는다
+            const x = clamp(start.x + dx, start.x + EDGE - rect.left, start.x + window.innerWidth - EDGE - rect.right);
+            const y = clamp(start.y + dy, start.y + EDGE - rect.top, start.y + window.innerHeight - EDGE - rect.bottom);
+            setPanel(p => ({ ...p, x, y }));
+        } else {
+            // 오른쪽 아래는 고정, 왼쪽 위로 끌수록 커진다
+            const w = clamp(start.w - dx, PANEL_MIN.w, rect.right - EDGE);
+            const h = clamp(start.h - dy, PANEL_MIN.h, rect.bottom - EDGE);
+            setPanel(p => ({ ...p, w, h }));
+        }
+    }
+
+    function endDrag() {
+        if (!dragRef.current) return;
+        dragRef.current = null;
+        setPanel(p => {
+            savePanel(p);
+            return p;
+        });
+    }
+
+    // 헤더를 두 번 누르면 원래 자리·크기로
+    function resetPanel(e) {
+        if (e.target.closest('button')) return;
+        const next = { x: 0, y: 0, w: null, h: null };
+        savePanel(next);
+        setPanel(next);
+    }
+
+    const panelStyle = narrow ? undefined : {
+        width: panel.w ?? undefined,
+        height: panel.h ?? undefined,
+        transform: panel.x || panel.y ? `translate(${panel.x}px, ${panel.y}px)` : undefined,
+    };
 
     async function ask(value) {
         const message = value.trim();
@@ -184,8 +285,25 @@ export default function ChatbotWidget({ role }) {
     return (
         <div className="cb">
             {open && (
-                <section className="cb-panel" role="dialog" aria-label="프구리">
-                    <header className="cb-head">
+                <section className="cb-panel" role="dialog" aria-label="프구리" ref={panelRef} style={panelStyle}>
+                    <div
+                        className="cb-resize"
+                        title="끌어서 크기 조절"
+                        aria-hidden="true"
+                        onPointerDown={e => startDrag(e, 'resize')}
+                        onPointerMove={onDrag}
+                        onPointerUp={endDrag}
+                        onPointerCancel={endDrag}
+                    />
+                    <header
+                        className="cb-head"
+                        title="끌어서 옮기기 · 두 번 누르면 원래 자리로"
+                        onPointerDown={e => startDrag(e, 'move')}
+                        onPointerMove={onDrag}
+                        onPointerUp={endDrag}
+                        onPointerCancel={endDrag}
+                        onDoubleClick={resetPanel}
+                    >
                         <img className="cb-head-face" src={raccoonFace} alt="" />
                         <div className="cb-head-text">
                             <span className="cb-eyebrow">{text.eyebrow}</span>

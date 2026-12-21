@@ -8,11 +8,11 @@ const Num = ({ label, value, color, sub }) => (<div className="card"><div classN
 // 숫자 카드 — 값을 못 얻으면 '-'로 두고, to가 있으면 카드 전체가 바로가기가 된다
 function Stat({ label, value, sub, tone, to }) {
     const body = (<>
-      <span className="ad-stat-label">{label}</span>
-      <b className={`ad-stat-num ${value == null ? 'none' : tone ?? ''}`}>{value ?? '-'}</b>
-      <span className="ad-stat-sub">{sub}{to && <span aria-hidden="true"> →</span>}</span>
+      <span className="adm-stat-label">{label}</span>
+      <b className={`adm-stat-num ${value == null ? 'none' : tone ?? ''}`}>{value ?? '-'}</b>
+      <span className="adm-stat-sub">{sub}{to && <span aria-hidden="true"> →</span>}</span>
     </>);
-    return to ? <Link to={to} className="ad-stat link">{body}</Link> : <div className="ad-stat">{body}</div>;
+    return to ? <Link to={to} className="adm-stat link">{body}</Link> : <div className="adm-stat">{body}</div>;
 }
 // A01 · 대시보드 — 실제 API로 셀 수 있는 값만 보여 주고, 집계 API가 없는 값은 '-'로 둔다
 export function Dashboard() {
@@ -24,7 +24,7 @@ export function Dashboard() {
     return (<>
       <PageHead title="대시보드" desc="지금 처리할 일을 확인하고 바로 이동해요"/>
       {loginError && <div style={{ marginBottom: 16 }}><LoadError error={loginError}/></div>}
-      <div className="ad-stats">
+      <div className="adm-stats">
         <Stat label="승인 대기 기업" value={pending?.totalElements} sub="기업 가입 승인" tone="warn" to="/a/companies"/>
         <Stat label="접수된 신고" value={received?.totalElements} sub="신고 처리" tone="danger" to="/a/reports"/>
         <Stat label="처리 중인 신고" value={inProgress?.totalElements} sub="신고 처리" to="/a/reports"/>
@@ -33,10 +33,10 @@ export function Dashboard() {
         <Stat label="전체 지원" sub="집계 API 준비 중"/>
         <Stat label="분석 대기" sub="집계 API 준비 중"/>
       </div>
-      <div className="ad-two">
+      <div className="adm-two">
         <section className="pf-card">
-          <div className="ad-card-head"><h2>승인 대기 기업</h2><Link to="/a/companies" className="pf-link">전체 보기 →</Link></div>
-          {pendingError ? <p className="muted small">-</p> : !pending ? <p className="muted small">불러오는 중이에요.</p> : pending.content.length === 0 ? <p className="ad-empty">승인을 기다리는 기업이 없어요.</p> : (<ul className="ad-mini">
+          <div className="adm-card-head"><h2>승인 대기 기업</h2><Link to="/a/companies" className="pf-link">전체 보기 →</Link></div>
+          {pendingError ? <p className="muted small">-</p> : !pending ? <p className="muted small">불러오는 중이에요.</p> : pending.content.length === 0 ? <p className="adm-empty">승인을 기다리는 기업이 없어요.</p> : (<ul className="adm-mini">
               {pending.content.map(c => (<li key={c.companyId}><Link to="/a/companies">
                   <span className="t"><b>{c.name || '-'}</b><small>{c.businessRegNo || '-'} · {c.applicant?.name || '-'}</small></span>
                   <span className="small muted">{fmt(c.createdAt)}</span>
@@ -44,8 +44,8 @@ export function Dashboard() {
             </ul>)}
         </section>
         <section className="pf-card">
-          <div className="ad-card-head"><h2>새로 접수된 신고</h2><Link to="/a/reports" className="pf-link">전체 보기 →</Link></div>
-          {receivedError ? <p className="muted small">-</p> : !received ? <p className="muted small">불러오는 중이에요.</p> : received.content.length === 0 ? <p className="ad-empty">새로 접수된 신고가 없어요.</p> : (<ul className="ad-mini">
+          <div className="adm-card-head"><h2>새로 접수된 신고</h2><Link to="/a/reports" className="pf-link">전체 보기 →</Link></div>
+          {receivedError ? <p className="muted small">-</p> : !received ? <p className="muted small">불러오는 중이에요.</p> : received.content.length === 0 ? <p className="adm-empty">새로 접수된 신고가 없어요.</p> : (<ul className="adm-mini">
               {received.content.map(r => (<li key={r.reportId}><Link to="/a/reports">
                   <span className="t"><b>{r.targetTitle ?? '(삭제된 대상)'}</b><small>{TARGET[r.targetType] ?? '-'} · {r.reason || '-'}</small></span>
                   <span className="small muted">{fmt(r.createdAt)}</span>
@@ -183,20 +183,20 @@ export function Companies() {
           <button className="btn">검색</button>
         </form>
       </div>
-      {error ? <LoadError error={error}/> : !page ? null : (<div className="ad-master">
-        <section className="pf-card ad-list" aria-label="가입 신청 목록">
-          {page.content.length === 0 ? <p className="ad-empty">해당하는 신청이 없어요.</p> : page.content.map(c => {
+      {error ? <LoadError error={error}/> : !page ? null : (<div className="adm-master">
+        <section className="pf-card adm-list" aria-label="가입 신청 목록">
+          {page.content.length === 0 ? <p className="adm-empty">해당하는 신청이 없어요.</p> : page.content.map(c => {
                 const [label, badge] = approvalOf(c.approvalStatus);
-                return (<button key={c.companyId} type="button" className={`ad-item ${selectedId === c.companyId ? 'on' : ''}`} aria-pressed={selectedId === c.companyId} onClick={() => select(c)}>
+                return (<button key={c.companyId} type="button" className={`adm-item ${selectedId === c.companyId ? 'on' : ''}`} aria-pressed={selectedId === c.companyId} onClick={() => select(c)}>
                   <span className="t"><b>{c.name || '-'}</b><small>{c.businessRegNo || '-'} · {c.applicant?.name || '-'} · {fmt(c.createdAt)}</small></span>
                   <span className={`badge ${badge}`}>{label}</span>
                 </button>);
             })}
           <Pager page={page} onPage={setPageNo}/>
         </section>
-        <aside className="pf-card ad-detail" aria-label="기업 상세">
-          {!selected ? <p className="ad-empty">왼쪽 목록에서 기업을 고르면 신청 정보와 사업자등록증을 여기서 확인할 수 있어요.</p> : (<>
-            <div className="ad-card-head"><h2>{selected.name || '-'}</h2><span className={`badge ${approvalOf(selected.approvalStatus)[1]}`}>{approvalOf(selected.approvalStatus)[0]}</span></div>
+        <aside className="pf-card adm-detail" aria-label="기업 상세">
+          {!selected ? <p className="adm-empty">왼쪽 목록에서 기업을 고르면 신청 정보와 사업자등록증을 여기서 확인할 수 있어요.</p> : (<>
+            <div className="adm-card-head"><h2>{selected.name || '-'}</h2><span className={`badge ${approvalOf(selected.approvalStatus)[1]}`}>{approvalOf(selected.approvalStatus)[0]}</span></div>
             <dl className="kv">
               <dt>사업자등록번호</dt><dd>{selected.businessRegNo || '-'}</dd>
               <dt>업종</dt><dd>{selected.industry || '-'}</dd>
@@ -206,22 +206,22 @@ export function Companies() {
               <dt>검토일</dt><dd>{fmt(selected.reviewedAt)}</dd>
               {selected.reviewNote && <><dt>반려 사유</dt><dd>{selected.reviewNote}</dd></>}
             </dl>
-            <div className="ad-cert">
+            <div className="adm-cert">
               <div className="row"><b className="small">사업자등록증</b><span className="spacer"/>
                 <button type="button" className="pf-link" disabled={certLoading} onClick={() => openRegCert(selected)}><StableLabel labels={['새 창에서 보기', '여는 중…']} current={certLoading ? '여는 중…' : '새 창에서 보기'}/></button></div>
-              <div className="ad-cert-view">
+              <div className="adm-cert-view">
                 {!preview ? <span className="small muted">불러오는 중이에요.</span>
                     : preview.error ? <span className="small" style={{ color: 'var(--red)' }}>{preview.error}</span>
                         : preview.image ? <img src={preview.url} alt={`${selected.name} 사업자등록증`}/>
                             : <iframe src={preview.url} title={`${selected.name} 사업자등록증`}/>}
               </div>
             </div>
-            {selected.approvalStatus === 'PENDING' && (!rejecting ? (<div className="ad-acts">
+            {selected.approvalStatus === 'PENDING' && (!rejecting ? (<div className="adm-acts">
                 <button type="button" className="btn danger pf-btn" disabled={busy} onClick={() => { setRejecting(true); setNote(''); }}>반려</button>
                 <button type="button" className="btn primary pf-btn" disabled={busy} onClick={() => review(selected, 'APPROVED')}>승인</button>
-              </div>) : (<div className="ad-reject">
+              </div>) : (<div className="adm-reject">
                 <input className="input" placeholder="반려 사유 (필수)" value={note} onChange={e => setNote(e.target.value)} maxLength={500} autoFocus/>
-                <div className="ad-acts">
+                <div className="adm-acts">
                   <button type="button" className="btn pf-btn" onClick={() => setRejecting(false)}>취소</button>
                   <button type="button" className="btn danger pf-btn" disabled={busy} onClick={() => review(selected, 'REJECTED')}>반려 확정</button>
                 </div>
@@ -252,11 +252,11 @@ function ReportHandle({ report, onDone }) {
             setBusy(false);
         }
     };
-    return (<div className="ad-handle">
+    return (<div className="adm-handle">
       <b className="small">처리하기</b>
       <input className="input" placeholder="처리 내용 (처리 완료 시 필수)" value={note} onChange={e => setNote(e.target.value)} maxLength={500}/>
       {report.targetType === 'POSTING' && <label className="row small" style={{ gap: 6 }}><input type="checkbox" checked={hide} onChange={e => setHide(e.target.checked)}/>공고 비공개</label>}
-      <div className="ad-acts">
+      <div className="adm-acts">
         {report.status === 'RECEIVED' && <button type="button" className="btn pf-btn" disabled={busy} onClick={() => send('IN_PROGRESS')}>처리 중으로</button>}
         <button type="button" className="btn primary pf-btn" disabled={busy || !note.trim()} onClick={() => send('DONE')}>처리 완료</button>
       </div>
@@ -280,20 +280,20 @@ export function Reports() {
           <option value="">대상 전체</option><option value="POSTING">공고</option><option value="ANALYSIS">분석 결과</option>
         </select>
       </div>
-      {error ? <LoadError error={error}/> : !page ? null : (<div className="ad-master">
-        <section className="pf-card ad-list" aria-label="신고 목록">
-          {page.content.length === 0 ? <p className="ad-empty">해당하는 신고가 없어요.</p> : page.content.map(r => {
+      {error ? <LoadError error={error}/> : !page ? null : (<div className="adm-master">
+        <section className="pf-card adm-list" aria-label="신고 목록">
+          {page.content.length === 0 ? <p className="adm-empty">해당하는 신고가 없어요.</p> : page.content.map(r => {
                 const [label, badge] = reportStatusOf(r.status);
-                return (<button key={r.reportId} type="button" className={`ad-item ${selectedId === r.reportId ? 'on' : ''}`} aria-pressed={selectedId === r.reportId} onClick={() => setSelectedId(r.reportId)}>
+                return (<button key={r.reportId} type="button" className={`adm-item ${selectedId === r.reportId ? 'on' : ''}`} aria-pressed={selectedId === r.reportId} onClick={() => setSelectedId(r.reportId)}>
                   <span className="t"><b><span className="badge b-gray">{TARGET[r.targetType] ?? '-'}</span> {r.targetTitle ?? '(삭제된 대상)'}</b><small>{r.reason || '-'} · {r.reporter?.name || '-'} · {fmt(r.createdAt)}</small></span>
                   <span className={`badge ${badge}`}>{label}</span>
                 </button>);
             })}
           <Pager page={page} onPage={setPageNo}/>
         </section>
-        <aside className="pf-card ad-detail" aria-label="신고 상세">
-          {!selected ? <p className="ad-empty">왼쪽 목록에서 신고를 고르면 내용을 확인하고 여기서 처리할 수 있어요.</p> : (<>
-            <div className="ad-card-head"><h2>{selected.targetTitle ?? '(삭제된 대상)'}</h2><span className={`badge ${reportStatusOf(selected.status)[1]}`}>{reportStatusOf(selected.status)[0]}</span></div>
+        <aside className="pf-card adm-detail" aria-label="신고 상세">
+          {!selected ? <p className="adm-empty">왼쪽 목록에서 신고를 고르면 내용을 확인하고 여기서 처리할 수 있어요.</p> : (<>
+            <div className="adm-card-head"><h2>{selected.targetTitle ?? '(삭제된 대상)'}</h2><span className={`badge ${reportStatusOf(selected.status)[1]}`}>{reportStatusOf(selected.status)[0]}</span></div>
             <dl className="kv">
               <dt>대상</dt><dd>{TARGET[selected.targetType] ?? '-'}</dd>
               <dt>사유</dt><dd>{selected.reason || '-'}</dd>
@@ -386,13 +386,13 @@ export function ChurnRisks() {
         <button type="button" className="btn primary pf-btn" disabled={picked.length === 0} onClick={() => navigate('/a/push', { state: { userIds: picked } })}>고른 {picked.length}명에게 푸시</button>
       </div>
       {error ? <LoadError error={error}/> : !data ? null : (<>
-        <div className="ad-stats" style={{ marginBottom: 16 }}>
-          <div className="ad-stat"><span className="ad-stat-label">채점한 회원</span><b className={`ad-stat-num ${users.length ? '' : 'none'}`}>{users.length}</b><span className="ad-stat-sub">{data.scoredOn ? `${data.scoredOn} 기준` : '아직 채점 기록이 없어요'}</span></div>
-          <div className="ad-stat"><span className="ad-stat-label">위험 상위 10%</span><b className={`ad-stat-num ${risky.length ? 'danger' : 'none'}`}>{risky.length}</b><span className="ad-stat-sub">이탈 방지 푸시 대상</span></div>
-          <div className="ad-stat"><span className="ad-stat-label">푸시 보냄</span><b className="ad-stat-num">{users.filter(u => u.pushedAt).length}</b><span className="ad-stat-sub">같은 회원에게는 7일에 한 번</span></div>
+        <div className="adm-stats" style={{ marginBottom: 16 }}>
+          <div className="adm-stat"><span className="adm-stat-label">채점한 회원</span><b className={`adm-stat-num ${users.length ? '' : 'none'}`}>{users.length}</b><span className="adm-stat-sub">{data.scoredOn ? `${data.scoredOn} 기준` : '아직 채점 기록이 없어요'}</span></div>
+          <div className="adm-stat"><span className="adm-stat-label">위험 상위 10%</span><b className={`adm-stat-num ${risky.length ? 'danger' : 'none'}`}>{risky.length}</b><span className="adm-stat-sub">이탈 방지 푸시 대상</span></div>
+          <div className="adm-stat"><span className="adm-stat-label">푸시 보냄</span><b className="adm-stat-num">{users.filter(u => u.pushedAt).length}</b><span className="adm-stat-sub">같은 회원에게는 7일에 한 번</span></div>
         </div>
         <div className="pf-card">
-          {users.length === 0 ? <p className="ad-empty">채점한 회원이 없어요. 회원 행동 로그가 쌓이면 다음 채점부터 보여요.</p> : (
+          {users.length === 0 ? <p className="adm-empty">채점한 회원이 없어요. 회원 행동 로그가 쌓이면 다음 채점부터 보여요.</p> : (
             <table className="table"><thead><tr><th style={{ width: 36 }}></th><th>회원</th><th>위험 순위</th><th>점수</th><th>이유</th><th>푸시</th></tr></thead>
               <tbody>{users.map(u => (<tr key={u.userId}>
                 <td><input type="checkbox" aria-label={`${u.name ?? u.userId} 고르기`} checked={picked.includes(u.userId)} onChange={() => toggle(u.userId)}/></td>
@@ -442,10 +442,10 @@ export function PushSend() {
     };
     return (<>
       <PageHead title="푸시 보내기" desc={`앱에 기기를 등록한 회원에게 알림을 보내요${summary ? ` · 지금 기기 등록 회원 ${summary.usersWithToken}명` : ''}`}/>
-      <div className="ad-two" style={{ marginTop: 0 }}>
-        <section className="pf-card ad-push" aria-label="푸시 작성">
+      <div className="adm-two" style={{ marginTop: 0 }}>
+        <section className="pf-card adm-push" aria-label="푸시 작성">
           <b className="small">받는 사람</b>
-          <div className="ad-push-targets" role="radiogroup" aria-label="받는 사람">
+          <div className="adm-push-targets" role="radiogroup" aria-label="받는 사람">
             {PUSH_TARGETS.map(([k, l]) => (<label key={k} className="row small" style={{ gap: 6 }}><input type="radio" name="push-target" checked={target === k} onChange={() => setTarget(k)}/>{l}</label>))}
           </div>
           {target === 'USERS' && (<>
@@ -458,12 +458,12 @@ export function PushSend() {
           <input className="input" maxLength={50} placeholder="예: 새 공고가 올라왔어요" value={title} onChange={e => setTitle(e.target.value)}/>
           <b className="small">본문 <span className="muted">({body.length}/200)</span></b>
           <textarea className="input" rows={4} maxLength={200} placeholder="알림에 보일 내용" value={body} onChange={e => setBody(e.target.value)}/>
-          <div className="ad-acts"><button type="button" className="btn primary pf-btn" disabled={!canSend} onClick={send}><StableLabel labels={['보내기', '보내는 중…']} current={busy ? '보내는 중…' : '보내기'}/></button></div>
+          <div className="adm-acts"><button type="button" className="btn primary pf-btn" disabled={!canSend} onClick={send}><StableLabel labels={['보내기', '보내는 중…']} current={busy ? '보내는 중…' : '보내기'}/></button></div>
           <MessageSlot>{err && <p role="alert" style={{ color: 'var(--red)' }}>{err}</p>}</MessageSlot>
         </section>
-        <aside className="pf-card ad-push" aria-label="미리보기 · 결과">
+        <aside className="pf-card adm-push" aria-label="미리보기 · 결과">
           <b className="small">휴대폰 알림 미리보기</b>
-          <div className="ad-push-preview"><span className="small muted">PROOF · 지금</span><b>{title.trim() || '제목'}</b><span>{body.trim() || '본문'}</span></div>
+          <div className="adm-push-preview"><span className="small muted">PROOF · 지금</span><b>{title.trim() || '제목'}</b><span>{body.trim() || '본문'}</span></div>
           {result && (<dl className="kv">
             <dt>받는 사람</dt><dd>{result.targetUsers}명</dd>
             <dt>보냄</dt><dd>{result.pushedUsers}명 (기기 {result.sent}대)</dd>

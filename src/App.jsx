@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { SOCIAL_CALLBACK_PATH, restoreSession } from './api/api';
 import { getAccessToken } from './api/http';
 import {
     AdminLayout, CompanyLayout, HOME_BY_ROLE, PageHead, PersonalLayout, getRole,
 } from './components/ui';
 import { Login, Signup } from './pages/Auth';
-import { Companies, Reports } from './pages/admin/Admin';
+import { Companies, Dashboard, Reports } from './pages/admin/Admin';
 import { CompanyHome, CompanySignup, PostingNew, Applicants, Submission } from './pages/company/Company';
 import { Applications } from './pages/personal/Apply';
 import Bookmarks from './pages/personal/Bookmarks';
@@ -41,17 +41,19 @@ function SocialCallback() {
     return <Navigate to={home || '/login?error=SOCIAL_LOGIN_FAILED'} replace />;
 }
 
-// 샘플 데이터 화면의 경로에는 연동 상태를 표시한다.
+// 아직 데이터 연동이 안 된 화면 — 메뉴는 그대로 두고 빈 상태로 보여 준다
 function PendingScreen({ title }) {
-    return <PageHead title={title} desc="이 화면은 데이터 연동을 준비 중이에요." />;
-}
-
-function OperationsHome() {
     return (
-        <PageHead title="운영 대시보드">
-            <Link to="/a/companies" className="btn">기업 가입 승인</Link>
-            <Link to="/a/reports" className="btn">신고 처리</Link>
-        </PageHead>
+        <>
+            <PageHead title={title} />
+            <div className="card empty-state">
+                <span className="empty-state-ic" aria-hidden="true">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16v12H4zM4 7l2-3h12l2 3M9 12h6" /></svg>
+                </span>
+                <b>아직 보여 드릴 내용이 없어요</b>
+                <p>이 화면은 데이터 연동을 준비하고 있어요.</p>
+            </div>
+        </>
     );
 }
 
@@ -100,7 +102,7 @@ export default function App() {
                 </Route>
 
                 <Route path="/a" element={<Guard role="ADMIN"><AdminLayout /></Guard>}>
-                    <Route index element={<OperationsHome />} />
+                    <Route index element={<Dashboard />} />
                     <Route path="companies" element={<Companies />} />
                     <Route path="reports" element={<Reports />} />
                     <Route path="applications" element={<PendingScreen title="지원 내역 · 제출본" />} />

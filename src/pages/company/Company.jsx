@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { getApplicationDetail, getPostingApplications, readRegCert, setApplicationStatus, signUpCompany, verifyBusiness } from '../../api/api';
+import { getApplicationDetail, getPostingApplications, rateClass, readRegCert, setApplicationStatus, signUpCompany, verifyBusiness } from '../../api/api';
 import { closePosting, createPosting, deletePosting, extractPosting, getCompanyPosting, getCompanyPostings, updatePosting } from '../../api/postingApi';
 import { EvidenceList } from '../../components/Evidence';
 import PostingOriginalFile from '../../components/PostingOriginalFile';
-import { CardHead, Logo, MessageSlot, PageHead, Rate, StableLabel, loginCompanyName, useToast } from '../../components/ui';
+import { Logo, MessageSlot, PageHead, Rate, loginCompanyName, useToast } from '../../components/ui';
+import './company.css';
 
 const STATUS = {
     SUBMITTED: ['새 지원', 'b-gray'],
@@ -555,31 +556,29 @@ export function CompanyHome() {
     }
 
     return (
-        <>
-            <PageHead title="채용 홈" desc="우리 기업의 게시 공고와 임시 저장 공고를 관리해요.">
-                <Link to="/c/postings/new" className="btn primary">공고 등록</Link>
-            </PageHead>
+        <div className="pf-mid">
+            <div className="pf-head">
+                <div>
+                    <h1 className="pf-h1">채용 홈</h1>
+                    <p className="small muted" style={{ margin: '6px 0 0' }}>우리 기업의 게시 공고와 임시 저장 공고를 관리해요.</p>
+                </div>
+                <Link to="/c/postings/new" className="btn primary pf-strong pf-btn">공고 등록</Link>
+            </div>
 
-            {state?.notice && <p className="info" role="status">{state.notice}</p>}
+            {state?.notice && <p className="info" role="status" style={{ marginBottom: 16 }}>{state.notice}</p>}
             {toast}
 
-            <div className="card">
-                <CardHead title="우리 공고" />
-
-                {loadError ? (
-                    <div className="empty" role="alert">{loadError}</div>
-                ) : postings === null ? (
-                    <div className="empty" role="status">우리 공고를 불러오는 중이에요.</div>
-                ) : postings.length === 0 ? (
-                    <div className="empty">등록한 공고가 없어요.</div>
-                ) : (
-                    <>
-                        <div className="tabs posting-tabs">
+            <section className="pf-card" aria-labelledby="company-postings-title">
+                <div className="row" style={{ flexWrap: 'wrap', marginBottom: 16 }}>
+                    <h2 id="company-postings-title">우리 공고</h2>
+                    <span className="spacer" />
+                    {postings?.length > 0 && (
+                        <div className="pf-filter pf-chips" role="group" aria-label="상태로 거르기">
                             {tabs.map(([status, label, count]) => (
                                 <button
                                     key={status}
                                     type="button"
-                                    className={`tab ${filter === status ? 'on' : ''}`}
+                                    className="btn"
                                     aria-pressed={filter === status}
                                     onClick={() => setFilter(status)}
                                 >
@@ -587,10 +586,20 @@ export function CompanyHome() {
                                 </button>
                             ))}
                         </div>
+                    )}
+                </div>
 
-                        {visible.length === 0 ? (
-                            <div className="empty">해당하는 공고가 없어요.</div>
-                        ) : visible.map(posting => (
+                {loadError ? (
+                    <div className="empty" role="alert">{loadError}</div>
+                ) : postings === null ? (
+                    <div className="empty" role="status">우리 공고를 불러오는 중이에요.</div>
+                ) : postings.length === 0 ? (
+                    <div className="empty">등록한 공고가 없어요.</div>
+                ) : visible.length === 0 ? (
+                    <div className="empty">해당하는 공고가 없어요.</div>
+                ) : (
+                    <div className="cp-posts">
+                        {visible.map(posting => (
                             <CompanyPostingRow
                                 key={posting.id}
                                 posting={posting}
@@ -601,10 +610,52 @@ export function CompanyHome() {
                                 onClose={() => closeOwnPosting(posting)}
                             />
                         ))}
-                    </>
+                    </div>
                 )}
-            </div>
-        </>
+            </section>
+        </div>
+    );
+}
+
+// 더보기(⋯) 메뉴 — 바깥을 누르거나 Esc를 누르면 닫힌다.
+function MoreMenu({ label, disabled, children }) {
+    const [open, setOpen] = useState(false);
+    const box = useRef(null);
+
+    useEffect(() => {
+        if (!open) return;
+
+        const closeOutside = event => {
+            if (!box.current?.contains(event.target)) setOpen(false);
+        };
+        const closeOnEsc = event => {
+            if (event.key === 'Escape') setOpen(false);
+        };
+
+        document.addEventListener('mousedown', closeOutside);
+        document.addEventListener('keydown', closeOnEsc);
+        return () => {
+            document.removeEventListener('mousedown', closeOutside);
+            document.removeEventListener('keydown', closeOnEsc);
+        };
+    }, [open]);
+
+    return (
+        <div className="cp-more" ref={box}>
+            <button
+                type="button"
+                className="btn pf-btn cp-more-btn"
+                aria-label={label}
+                aria-haspopup="menu"
+                aria-expanded={open}
+                disabled={disabled}
+                onClick={() => setOpen(value => !value)}
+            >
+                ⋯
+            </button>
+            {/* 메뉴 항목을 누르면 메뉴를 닫는다. */}
+            {open && <div className="cp-menu" role="menu" onClick={() => setOpen(false)}>{children}</div>}
+        </div>
     );
 }
 
@@ -617,25 +668,19 @@ function CompanyPostingRow({ posting, deleting, closing, disabled, onDelete, onC
         posting.jobCategory, posting.careerLevel, posting.employmentType, posting.location,
     ].filter(Boolean).join(' · ');
     const editPath = `/c/postings/new?postingId=${posting.id}`;
+    // 직접 마감한 공고는 서버가 수정을 막는다. 마감일이 지난 공고는 마감일을 고쳐 다시 열 수 있다.
+    const canEdit = !draft && posting.status !== 'CLOSED';
 
     return (
-        <div className="list-row company-posting">
-            <div className="company-posting-info">
-                <div className="company-posting-title">
-                    <Link to={editPath}><b>{posting.title}</b></Link>
+        <article className="cp-post">
+            <div className="cp-post-info">
+                <div className="cp-post-badges">
                     <span className={`badge ${badge}`}>{label}</span>
                     {analysis && <span className={`badge ${analysis[1]}`}>{analysis[0]}</span>}
                 </div>
-                {conditions && <div className="small muted">{conditions}</div>}
+                <Link to={editPath} className="cp-post-title">{posting.title || '-'}</Link>
+                <div className="small muted">{conditions || '-'}</div>
                 <div className="small muted">{draft ? '아직 게시하지 않은 공고예요.' : deadlineText(posting.closeAt)}</div>
-                {!draft && (
-                    <div className="small">
-                        지원자 <b>{posting.applicantCount}명</b>
-                        {posting.newApplicantCount > 0 && (
-                            <b style={{ color: 'var(--blue)' }}> · 새 지원 {posting.newApplicantCount}명</b>
-                        )}
-                    </div>
-                )}
                 {posting.analysisStatus === 'FAILED' && (
                     <div className="small" style={{ color: 'var(--red)' }}>
                         요건을 찾지 못해 매칭률을 계산할 수 없어요. 본문이나 첨부 파일을 바꿔 저장하면 다시 분석해요.
@@ -643,26 +688,30 @@ function CompanyPostingRow({ posting, deleting, closing, disabled, onDelete, onC
                 )}
             </div>
 
-            <div className="actions">
-                {draft ? (
-                    <Link to={editPath} className="btn primary">이어서 작성</Link>
-                ) : (
-                    <>
-                        <Link to={`/c/applicants?postingId=${posting.id}`} className="btn primary">지원자 보기</Link>
-                        {/* 직접 마감한 공고는 서버가 수정을 막는다. 마감일이 지난 공고는 마감일을 고쳐 다시 열 수 있다. */}
-                        {posting.status !== 'CLOSED' && <Link to={editPath} className="btn">수정</Link>}
-                        {status === 'OPEN' && (
-                            <button type="button" className="btn" disabled={disabled} onClick={onClose}>
-                                <StableLabel labels={['마감하기', '마감 중…']} current={closing ? '마감 중…' : '마감하기'} />
-                            </button>
-                        )}
-                    </>
-                )}
-                <button type="button" className="btn" disabled={disabled} onClick={onDelete}>
-                    <StableLabel labels={['삭제', '삭제 중…']} current={deleting ? '삭제 중…' : '삭제'} />
-                </button>
+            {/* 지원자 수를 숫자로 크게 보여 준다. 임시 저장 공고는 지원을 받지 않아 '-'로 둔다. */}
+            <div className="cp-post-count">
+                <b>{draft ? '-' : posting.applicantCount ?? '-'}</b>
+                <small>지원자</small>
+                {!draft && posting.newApplicantCount > 0 && <span className="badge b-blue">새 지원 {posting.newApplicantCount}</span>}
             </div>
-        </div>
+
+            <div className="cp-post-acts">
+                {/* 메뉴는 누르면 닫히므로 처리 중인 작업은 버튼 옆에 따로 보여 준다. */}
+                {(deleting || closing) && <span className="small muted" role="status">{deleting ? '삭제 중…' : '마감 중…'}</span>}
+                {draft ? (
+                    <Link to={editPath} className="btn primary pf-strong pf-btn">이어서 작성</Link>
+                ) : (
+                    <Link to={`/c/applicants?postingId=${posting.id}`} className="btn primary pf-strong pf-btn">지원자 보기</Link>
+                )}
+                <MoreMenu label={`${posting.title} 더보기`} disabled={disabled}>
+                    {canEdit && <Link to={editPath} role="menuitem">수정</Link>}
+                    {status === 'OPEN' && (
+                        <button type="button" role="menuitem" onClick={onClose}>마감하기</button>
+                    )}
+                    <button type="button" role="menuitem" className="danger" onClick={onDelete}>삭제</button>
+                </MoreMenu>
+            </div>
+        </article>
     );
 }
 
@@ -1126,7 +1175,6 @@ function PostingEditor({ postingId }) {
 
 // 자사 공고별 지원자 목록을 매칭률 또는 최근 제출 순으로 표시한다.
 export function Applicants() {
-    const nav = useNavigate();
     // 고른 공고를 주소에 남겨, 채용 홈에서 바로 열거나 지원서를 보고 돌아와도 유지되게 한다.
     const [params, setParams] = useSearchParams();
     const postingId1 = params.get('postingId') ?? '';
@@ -1171,111 +1219,109 @@ export function Applicants() {
     const list = [...(apps ?? [])].sort((a, b) =>
         sort === 'rate'
             ? (b.matchRate ?? -1) - (a.matchRate ?? -1)
-            : b.submittedAt.localeCompare(a.submittedAt)
+            : (b.submittedAt ?? '').localeCompare(a.submittedAt ?? '')
     );
 
     return (
-        <>
-            <PageHead
-                title="지원자 목록"
-                desc="제출 당시 매칭률과 누락된 요건을 한눈에 봐요."
-            />
-
-            <div className="field">
-                <select
-                    className="input"
-                    value={postingId1}
-                    onChange={e => {
-                        setParams(e.target.value ? { postingId: e.target.value } : {}, { replace: true });
-                        setApps(null);
-                        setError('');
-                    }}
-                >
-                    <option value="">공고를 선택해 주세요.</option>
-                    {postings?.map(posting => (
-                        <option key={posting.id} value={posting.id}>
-                            {posting.title}
-                        </option>
-                    ))}
-                </select>
+        <div className="pf-mid">
+            <div className="pf-head">
+                <div>
+                    <h1 className="pf-h1">지원자 목록</h1>
+                    <p className="small muted" style={{ margin: '6px 0 0' }}>제출 당시 매칭률과 누락된 요건을 한눈에 봐요.</p>
+                </div>
             </div>
 
-            <div className="tabs">
-                <button className={`tab ${sort === 'rate' ? 'on' : ''}`}
-                    onClick={() => setSort('rate')}>
-                    매칭률 높은 순
-                </button>
-                <button className={`tab ${sort === 'date' ? 'on' : ''}`}
-                    onClick={() => setSort('date')}>
-                    최근 지원 순
-                </button>
-            </div>
+            <section className="pf-card" aria-label="지원자">
+                <div className="cp-toolbar">
+                    <select
+                        className="input"
+                        aria-label="공고 선택"
+                        value={postingId1}
+                        onChange={e => {
+                            setParams(e.target.value ? { postingId: e.target.value } : {}, { replace: true });
+                            setApps(null);
+                            setError('');
+                        }}
+                    >
+                        <option value="">공고를 선택해 주세요.</option>
+                        {postings?.map(posting => (
+                            <option key={posting.id} value={posting.id}>
+                                {posting.title}
+                            </option>
+                        ))}
+                    </select>
+                    <span className="spacer" />
+                    <div className="pf-filter pf-chips" role="group" aria-label="정렬">
+                        <button type="button" className="btn" aria-pressed={sort === 'rate'} onClick={() => setSort('rate')}>
+                            매칭률 높은 순
+                        </button>
+                        <button type="button" className="btn" aria-pressed={sort === 'date'} onClick={() => setSort('date')}>
+                            최근 지원 순
+                        </button>
+                    </div>
+                </div>
 
-            <div className="card">
                 {error ? (
                     <div className="empty" role="alert">{error}</div>
                 ) : !postings || (postingId1 && !apps) ? (
                     <div className="empty">불러오는 중이에요.</div>
                 ) : postings.length === 0 ? (
-                    <div className="empty">등록한 공고가 없습니다.</div>
+                    <div className="empty">등록한 공고가 없어요.</div>
                 ) : !postingId1 ? (
                     <div className="empty">공고를 선택해 주세요.</div>
                 ) : apps.length === 0 ? (
-                    <div className="empty">해당 공고에 지원한 지원자가 없습니다.</div>
+                    <div className="empty">이 공고에 지원한 지원자가 없어요.</div>
                 ) : (
-                    <table className="table">
-                        <thead>
-                            <tr>
-                                <th>지원자</th>
-                                <th>제출일시</th>
-                                <th>매칭률</th>
-                                <th>충족</th>
-                                <th>누락 요건</th>
-                                <th>상태</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {list.map(app => (
-                                <tr
-                                    key={app.applicationId}
-                                    className="click"
-                                    onClick={() => nav(`/c/applications/${app.applicationId}`)}
-                                >
-                                    <td><b>{app.applicantName}</b></td>
-                                    <td>{app.submittedAt.replace('T', ' ').slice(0, 16)}</td>
-                                    <td>
-                                        <b style={{ color: app.matchRate >= 75 ? 'var(--green)' : 'var(--blue)' }}>
-                                            {app.matchRate != null ? `${app.matchRate}%` : '—'}
+                    <div className="cp-apps">
+                        <div className="cp-app cp-app-head" aria-hidden="true">
+                            <span>지원자</span>
+                            <span>매칭률</span>
+                            <span>충족</span>
+                            <span>누락 요건</span>
+                            <span>상태</span>
+                            <span />
+                        </div>
+                        {list.map(app => {
+                            const [statusLabel, statusBadge] = STATUS[app.status] ?? [app.status || '-', 'b-gray'];
+
+                            return (
+                                <Link key={app.applicationId} to={`/c/applications/${app.applicationId}`} className="cp-app">
+                                    <span className="cp-app-who">
+                                        <b>{app.applicantName || '-'}</b>
+                                        <small>{formatDateTime(app.submittedAt)} 제출</small>
+                                    </span>
+                                    <span className="cp-app-rate">
+                                        <b className={`rate ${rateClass(app.matchRate)}`}>
+                                            {app.matchRate != null ? `${Math.round(app.matchRate)}%` : '-'}
                                         </b>
-                                    </td>
-                                    <td>
+                                        <span className="cp-meter"><span style={{ width: `${app.matchRate ?? 0}%` }} /></span>
+                                    </span>
+                                    <span>
                                         {app.matched != null && app.evaluated != null
                                             ? `${app.matched} / ${app.evaluated}`
-                                            : '—'}
-                                    </td>
-                                    <td className="small">
+                                            : '-'}
+                                    </span>
+                                    <span className="cp-app-miss">
                                         {app.notFound?.length
                                             ? app.notFound.map((name, index) => (
-                                                <span key={index} className="badge b-red" style={{ marginRight: 4 }}>
-                                                    {name}
-                                                </span>
+                                                <span key={index} className="badge b-red">{name}</span>
                                             ))
-                                            : '—'}
-                                    </td>
-                                    <td>
-                                        <span className={`badge ${STATUS[app.status][1]}`}>
-                                            {STATUS[app.status][0]}
-                                        </span>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
+                                            : <span className="muted">-</span>}
+                                    </span>
+                                    <span><span className={`badge ${statusBadge}`}>{statusLabel}</span></span>
+                                    <span className="cp-app-go" aria-hidden="true">›</span>
+                                </Link>
+                            );
+                        })}
+                    </div>
                 )}
-            </div>
-        </>
+            </section>
+        </div>
     );
 }
+
+// 날짜·시간 문자열을 'YYYY-MM-DD HH:mm'으로 보여 주고, 없으면 '-'로 둔다.
+const formatDateTime = value => (value ? value.replace('T', ' ').slice(0, 16) : '-');
 
 // 제출 당시 분석 결과와 요건별 근거 조회 및 검토 상태 변경
 export function Submission() {
@@ -1331,35 +1377,39 @@ export function Submission() {
 
     return (
         <>
-            <PageHead
-                title={`${app.applicantName} · 제출본`}
-                desc={`${app.postingTitle} · ${app.submittedAt.replace('T', ' ').slice(0, 16)} 제출`}
-            >
-                <Link to={`/c/applicants?postingId=${app.postingId}`} className="btn">목록</Link>
-            </PageHead>
+            <div className="pf-head">
+                <div>
+                    <Link to={`/c/applicants?postingId=${app.postingId}`} className="pf-link">← 지원자 목록</Link>
+                    <h1 className="pf-h1" style={{ marginTop: 4 }}>{app.applicantName || '-'} · 제출본</h1>
+                    <p className="small muted" style={{ margin: '6px 0 0' }}>
+                        {app.postingTitle || '-'} · {formatDateTime(app.submittedAt)} 제출
+                    </p>
+                </div>
+            </div>
 
             {toast}
 
-            <div className="split left">
-                <div className="col">
-                    <div className="card">
-                        <CardHead title="제출 당시 매칭률" sub={`분석 #${app.analysisId}`} />
-
-                        <div className="rate-box">
-                            {app.matchRate != null ? <Rate value={app.matchRate} /> : '—'}
-                            <div className="small muted">
-                                충족 {app.matched ?? '—'} ÷ 평가 요건 {app.evaluated ?? '—'}
-                            </div>
+            <div className="cp-sub">
+                <aside className="pf-stack">
+                    <section className="pf-card" aria-labelledby="sub-rate-title">
+                        <div className="row">
+                            <h2 id="sub-rate-title">제출 당시 매칭률</h2>
+                            <span className="spacer" />
+                            <span className="badge b-blue">제출본 고정</span>
                         </div>
 
-                        <span className="badge b-blue" style={{ marginTop: 8 }}>
-                            제출본 고정
-                        </span>
-                    </div>
+                        <div className="rate-box">
+                            {app.matchRate != null ? <Rate value={app.matchRate} /> : <span className="rate big muted">-</span>}
+                            <div className="small muted">
+                                충족 {app.matched ?? '-'} ÷ 평가 요건 {app.evaluated ?? '-'}
+                            </div>
+                        </div>
+                        <div className="small muted" style={{ textAlign: 'center' }}>분석 #{app.analysisId ?? '-'}</div>
+                    </section>
 
                     {/* 검토 상태 변경 */}
-                    <div className="card">
-                        <CardHead title="검토 상태" />
+                    <section className="pf-card" aria-labelledby="sub-status-title">
+                        <h2 id="sub-status-title" style={{ marginBottom: 12 }}>검토 상태</h2>
 
                         <select
                             className="input"
@@ -1374,18 +1424,18 @@ export function Submission() {
                                 </option>
                             ))}
                         </select>
-                    </div>
-                </div>
+                    </section>
+                </aside>
 
-                <div className="card">
-                    <CardHead title="요건별 판정 및 근거" />
+                <section className="pf-card" aria-labelledby="sub-evidence-title">
+                    <h2 id="sub-evidence-title" style={{ marginBottom: 8 }}>요건별 판정 및 근거</h2>
 
-                    {app.requirementResults.length ? (
+                    {app.requirementResults?.length ? (
                         <EvidenceList results={app.requirementResults} submitted />
                     ) : (
-                        <div className="empty">등록된 요건별 분석 결과가 없습니다.</div>
+                        <div className="empty">요건별 분석 결과가 없어요.</div>
                     )}
-                </div>
+                </section>
             </div>
         </>
     );

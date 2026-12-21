@@ -1,0 +1,51 @@
+/* 기업 화면 (채용 홈 · 지원자 목록 · 제출본) — 공통 pf- 스타일 위에 기업 화면에만 쓰는 모양 */
+
+/* 채용 홈 공고 카드 */
+.cp-posts { display: flex; flex-direction: column; gap: 12px; }
+.cp-post { border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; transition: border-color .15s; }
+.cp-post:hover { border-color: var(--blue-line); }
+.cp-post-info { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.cp-post-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 2px; }
+.cp-post-title { font-size: 16px; font-weight: 700; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-post-title:hover { color: #0873b0; }
+.cp-post-count { min-width: 96px; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
+.cp-post-count b { font-size: 30px; line-height: 1.1; color: var(--navy); }
+.cp-post-count small { font-size: 12px; color: #5f6c79; }
+.cp-post-acts { display: flex; align-items: center; gap: 8px; }
+
+/* 더보기(⋯) 메뉴 */
+.cp-more { position: relative; }
+.cp-more-btn { width: 44px; padding: 0; font-size: 18px; letter-spacing: 1px; }
+.cp-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 10; min-width: 140px; background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(15, 58, 92, .12); padding: 6px; display: flex; flex-direction: column; }
+.cp-menu > a, .cp-menu > button { display: block; width: 100%; text-align: left; border: 0; background: none; border-radius: 6px; padding: 10px 12px; font-size: 13px; font-weight: 500; color: var(--ink); cursor: pointer; }
+.cp-menu > a:hover, .cp-menu > button:hover { background: var(--bg); }
+.cp-menu > .danger { color: var(--red); }
+.cp-menu > .danger:hover { background: var(--red-weak); }
+
+/* 지원자 목록 */
+.cp-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 18px; }
+.cp-toolbar select.input { width: 360px; max-width: 100%; min-height: 44px; }
+.cp-apps { display: flex; flex-direction: column; gap: 10px; }
+.cp-app { display: grid; grid-template-columns: minmax(150px, 1.2fr) 140px 70px minmax(160px, 1.6fr) 90px 20px; align-items: center; gap: 16px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); font-size: 13px; transition: border-color .15s, box-shadow .15s; }
+.cp-app:not(.cp-app-head):hover { border-color: #0873b0; box-shadow: 0 2px 10px rgba(15, 58, 92, .08); }
+.cp-app:not(.cp-app-head):focus-visible { outline: 2px solid #0873b0; outline-offset: 2px; }
+.cp-app-head { border: 0; padding: 0 18px; background: none; font-size: 12px; font-weight: 700; color: #5f6c79; }
+.cp-app-who { display: flex; flex-direction: column; min-width: 0; }
+.cp-app-who b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-app-who small { font-size: 12px; color: #5f6c79; }
+.cp-app-rate { display: flex; flex-direction: column; gap: 6px; }
+.cp-app-rate .rate { font-size: 24px; line-height: 1; }
+.cp-meter { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.cp-meter > span { display: block; height: 100%; background: #0873b0; border-radius: 3px; }
+.cp-app-miss { display: flex; flex-wrap: wrap; gap: 4px; }
+.cp-app-go { font-size: 22px; color: var(--ink-3); text-align: right; transition: color .15s, transform .15s; }
+.cp-app:hover .cp-app-go { color: #0873b0; transform: translateX(3px); }
+
+/* 제출본 — 왼쪽 매칭률 · 상태, 오른쪽 근거 */
+.cp-sub { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 20px; align-items: start; }
+.cp-sub > aside { position: sticky; top: 20px; }
+.cp-sub .pf-card + .pf-card { margin-top: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cp-app-go { transition: none; }
+}

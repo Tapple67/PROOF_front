@@ -144,7 +144,7 @@ function FileDropBox({ id, file, dragging, text, onPick, onRemove }) {
                 </div>
             ) : (
                 <label htmlFor={id} className={`pf-drop${dragging ? ' over' : ''}`}>
-                    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#0873b0" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                         <path d="M12 16V4" /><path d="M7 9l5-5 5 5" /><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
                     </svg>
                     <b>{text}</b>

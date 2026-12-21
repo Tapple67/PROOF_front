@@ -179,7 +179,7 @@
 /* 답변 기다리는 중 … */
 .cb-typing { display: inline-flex; align-items: center; gap: 10px; padding: 12px 14px; }
 .cb-dots { display: inline-flex; gap: 4px; }
-.cb-typing-text { color: #7a8a99; font-size: 13px; }
+.cb-typing-text { color: var(--ink-2); font-size: 13px; }
 .cb-dots span {
   width: 6px;
   height: 6px;
@@ -204,7 +204,7 @@
   padding: 6px 12px;
   border: 0;
   border-radius: 999px;
-  background: #eef2f6;
+  background: var(--bg-2);
   color: var(--ink);
   font: inherit;
   font-size: 12.5px;
@@ -241,7 +241,7 @@
   cursor: pointer;
 }
 .cb-input button:disabled { opacity: 0.45; cursor: default; }
-.cb-foot { margin: 0; padding: 0 16px 12px; color: #9aa8b6; font-size: 11px; text-align: center; }
+.cb-foot { margin: 0; padding: 0 16px 12px; color: var(--ink-3); font-size: 11px; text-align: center; }
 
 /* 닫혀 있을 때: 전신 + 말풍선 */
 .cb-teaser {
@@ -292,7 +292,7 @@
   border: 0;
   border-radius: 6px;
   background: none;
-  color: #9aa8b6;
+  color: var(--ink-3);
   font-size: 11px;
   cursor: pointer;
 }

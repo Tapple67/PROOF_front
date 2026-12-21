@@ -156,7 +156,7 @@ export function Signup() {
         </div>
         <p className="muted small" style={{ marginTop: 4 }}>10분 안에 입력해 주세요. 메일이 안 보이면 스팸함도 확인해 주세요.</p>
       </div>)}
-      {verified && <p className="small" style={{ color: 'var(--green, #1a7f37)', margin: '-4px 0 12px' }}>✓ 이메일 인증을 마쳤어요.</p>}
+      {verified && <p className="small" style={{ color: 'var(--green)', margin: '-4px 0 12px' }}>✓ 이메일 인증을 마쳤어요.</p>}
       {mailError && <p role="alert" className="small" style={{ color: 'var(--red)', margin: '-4px 0 12px' }}>{mailError}</p>}
       {['password', 'name'].map(k => (<div className="field" key={k}>
           <label>{FIELD_LABEL[k]}</label>

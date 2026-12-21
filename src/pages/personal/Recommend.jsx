@@ -276,7 +276,7 @@ export function RecommendOutcome() {
                 <h1 className="pf-h1" style={{ fontSize: 28 }}>
                     추천 공고
                     {recommendation && (
-                        <span style={{ fontSize: 18, color: '#5f6c79', fontWeight: 500 }}> {results.length}건</span>
+                        <span style={{ fontSize: 18, color: 'var(--ink-2)', fontWeight: 500 }}> {results.length}건</span>
                     )}
                 </h1>
                 <span className="spacer" />
@@ -360,8 +360,8 @@ function Waiting() {
     );
 }
 
-const rateColor = rate => (rate == null ? '#9aa6b2' : rate >= 75 ? 'var(--green)' : rate >= 65 ? '#0873b0' : '#7a4f00');
-const barColor = rate => (rate >= 75 ? 'var(--green)' : rate >= 65 ? '#0873b0' : '#b07800');
+const rateColor = rate => (rate == null ? 'var(--ink-3)' : rate >= 75 ? 'var(--green)' : rate >= 65 ? 'var(--blue)' : 'var(--yellow)');
+const barColor = rate => (rate >= 75 ? 'var(--green)' : rate >= 65 ? 'var(--blue)' : 'var(--yellow)');
 
 function RecommendCard({ posting, index, versionIds }) {
     const organization = posting.orgName || '기업';
@@ -371,7 +371,7 @@ function RecommendCard({ posting, index, versionIds }) {
 
     return (
         <article className={`pf-rec${best ? ' best' : ''}`} style={{ '--i': index }}>
-            <OrgIcon name={organization} color={best ? 'var(--navy)' : '#0873b0'} />
+            <OrgIcon name={organization} color={best ? 'var(--navy)' : 'var(--blue)'} />
             <div className="info">
                 <div className="org">
                     {organization}

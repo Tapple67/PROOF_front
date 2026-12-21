@@ -233,9 +233,13 @@ function PostingDetailContent({ id, openComparison, initialVersionIds }) {
             <header className="pd-head">
                 <OrgIcon name={orgName} color="var(--blue)" />
                 <div className="pd-head-info">
-                    <div className="small muted">{orgName}</div>
+                    <div className="pd-org">{orgName}</div>
                     <h1>{posting.title || '-'}</h1>
-                    <div className="small muted">{metadata || '-'}</div>
+                    <div className="pd-meta">
+                        {conditions.map(condition => <span key={condition} className="pd-chip">{condition}</span>)}
+                        {[deadline, applicants].filter(Boolean).map(text => <span key={text} className="pd-chip line">{text}</span>)}
+                        {!metadata && <span className="pd-chip">-</span>}
+                    </div>
                 </div>
                 <div className="pd-head-acts">
                     <button
@@ -453,7 +457,15 @@ function PostingBody({ id, posting, stacked = false }) {
     const keywords = (
         <div className="card">
             <CardHead title="핵심 키워드" />
-            <div className="small">{posting.keywords || '-'}</div>
+            {posting.keywords ? (
+                <div className="pd-keywords">
+                    {posting.keywords.split(',').map(word => word.trim()).filter(Boolean).map(word => (
+                        <span key={word} className="chip">{word}</span>
+                    ))}
+                </div>
+            ) : (
+                <div className="small muted">-</div>
+            )}
         </div>
     );
 

@@ -122,7 +122,7 @@ function SignOutButton() {
     );
 }
 
-// 개인 · 기업 화면이 함께 쓰는 둥근 상단 메뉴 (로고 · 메뉴 · 계정 세 덩어리)
+// 개인 · 기업 화면이 함께 쓰는 흰 상단바 (로고 · 메뉴 · 계정)
 // center를 주면 가운데 메뉴 대신 그것을 보여 준다 (개인 화면의 모드 전환)
 function RoundHeader({ home, tag, menuLabel, nav, center, account }) {
     return (
@@ -149,7 +149,7 @@ function RoundHeader({ home, tag, menuLabel, nav, center, account }) {
     );
 }
 
-// 상단 모드 전환 — 누르면 둥근 배경이 옆으로 미끄러지고 그 모드의 첫 화면으로 간다
+// 상단 모드 전환 — 누르면 남색 밑줄이 옆으로 미끄러지고 그 모드의 첫 화면으로 간다
 function ModeSwitch({ mode }) {
     const navigate = useNavigate();
 
@@ -316,9 +316,9 @@ export function AdminLayout() {
         <div className="admin">
             <aside className="sidebar">
                 <div className="row">
-                    <Logo white />
+                    <Logo />
                     <div>
-                        <b style={{ color: '#fff' }}>Admin</b>
+                        <b style={{ color: 'var(--navy)' }}>Admin</b>
                         <div className="sub">운영 콘솔</div>
                     </div>
                 </div>

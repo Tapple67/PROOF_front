@@ -2,16 +2,16 @@
 
 /* 대시보드 숫자 카드 */
 .ad-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.ad-stat { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; display: flex; flex-direction: column; gap: 6px; color: var(--ink); }
+.ad-stat { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 20px 22px; display: flex; flex-direction: column; gap: 6px; color: var(--ink); }
 .ad-stat.link { transition: border-color .15s, box-shadow .15s; }
-.ad-stat.link:hover { border-color: #0873b0; box-shadow: 0 2px 10px rgba(15, 58, 92, .08); }
-.ad-stat-label { font-size: 13px; color: #5f6c79; font-weight: 500; }
+.ad-stat.link:hover { border-color: var(--blue); box-shadow: 0 2px 10px rgba(15, 58, 92, .08); }
+.ad-stat-label { font-size: 13px; color: var(--ink-2); font-weight: 500; }
 .ad-stat-num { font-size: 32px; line-height: 1.1; color: var(--navy); }
 .ad-stat-num.none { color: var(--ink-3); }
 .ad-stat-num.warn { color: var(--yellow); }
 .ad-stat-num.danger { color: var(--red); }
-.ad-stat-sub { font-size: 12px; color: #5f6c79; }
-.ad-stat.link .ad-stat-sub { color: #0873b0; font-weight: 700; }
+.ad-stat-sub { font-size: 12px; color: var(--ink-2); }
+.ad-stat.link .ad-stat-sub { color: var(--blue); font-weight: 700; }
 .ad-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 20px; align-items: start; }
 .ad-two .pf-card + .pf-card { margin-top: 0; }
 .ad-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
@@ -20,7 +20,7 @@
 .ad-mini li + li { border-top: 1px solid var(--line); }
 .ad-mini a { display: flex; align-items: center; gap: 12px; padding: 12px 4px; border-radius: 8px; }
 .ad-mini a:hover { background: var(--bg); }
-.ad-empty { margin: 0; padding: 32px 12px; text-align: center; color: #5f6c79; font-size: 13px; }
+.ad-empty { margin: 0; padding: 32px 12px; text-align: center; color: var(--ink-2); font-size: 13px; }
 
 /* 목록 · 상세 (왼쪽 목록은 남겨 두고 오른쪽 패널에 고른 항목을 집중해서 보여 준다) */
 .ad-master { display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 20px; align-items: start; }
@@ -28,11 +28,11 @@
 .ad-list { padding: 10px; display: flex; flex-direction: column; gap: 4px; }
 .ad-item { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border: 1px solid transparent; background: none; border-radius: 10px; padding: 12px 14px; color: var(--ink); }
 .ad-item:hover { background: var(--bg); }
-.ad-item.on { border-color: #0873b0; background: #f4f9fd; }
+.ad-item.on { border-color: var(--blue); background: var(--blue-soft); }
 .ad-item .t, .ad-mini .t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .ad-item .t b, .ad-mini .t b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
-.ad-item .t small, .ad-mini .t small { font-size: 12px; color: #5f6c79; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ad-detail { position: sticky; top: 20px; display: flex; flex-direction: column; gap: 18px; }
+.ad-item .t small, .ad-mini .t small { font-size: 12px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ad-detail { position: sticky; top: calc(var(--header-h) + 20px); display: flex; flex-direction: column; gap: 18px; }
 .ad-detail .ad-card-head { margin-bottom: 0; }
 .ad-cert { display: flex; flex-direction: column; gap: 8px; }
 .ad-cert-view { height: 360px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); display: grid; place-items: center; overflow: hidden; }

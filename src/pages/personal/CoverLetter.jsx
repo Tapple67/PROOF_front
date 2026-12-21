@@ -293,7 +293,7 @@ function ResumeFeedbackPage({ initialPostingId, initialDocumentId, initialVersio
                         <div className="cl-side-block">
                             <span className="cl-label">공고</span>
                             <div className="cl-side-posting">
-                                <OrgIcon name={posting.orgName} color="#0873b0" />
+                                <OrgIcon name={posting.orgName} color="var(--blue)" />
                                 <div>
                                     <small>{posting.orgName}</small>
                                     <b>{posting.title}</b>
@@ -507,7 +507,7 @@ function PostingPicker({ selectedId, onPick }) {
                         className={`cl-post${item.id === selectedId ? ' on' : ''}`}
                         onClick={() => onPick(item)}
                     >
-                        <OrgIcon name={item.orgName} color={item.id === selectedId ? 'var(--navy)' : '#0873b0'} />
+                        <OrgIcon name={item.orgName} color={item.id === selectedId ? 'var(--navy)' : 'var(--blue)'} />
                         <span className="t">
                             <small>{item.orgName}</small>
                             <b>{item.title}</b>

@@ -10,7 +10,7 @@ const CACHE_PREFIX = 'proof.homeRecs:';
 // 같은 요청이 동시에 두 번 나가지 않게 진행 중인 요청을 함께 쓴다 (개발 모드는 화면을 두 번 그린다)
 const inFlight = new Map();
 
-const rateColor = rate => (rate == null ? 'var(--ink-3)' : rate >= 75 ? 'var(--green)' : rate >= 65 ? '#0873b0' : '#7a4f00');
+const rateColor = rate => (rate == null ? 'var(--ink-3)' : rate >= 75 ? 'var(--green)' : rate >= 65 ? 'var(--blue)' : 'var(--yellow)');
 
 async function loadHomeRecommendations() {
     const options = await loadOptions();
@@ -103,7 +103,7 @@ function HomeRecommendations() {
                                     to={`/p/postings/${posting.postingId}${rate == null ? '' : '?compare=1'}`}
                                     state={{ versionIds: data.versionIds }}
                                 >
-                                    <OrgIcon name={organization.replace(/\(주\)|주식회사/g, '').trim() || organization} color="#0873b0" />
+                                    <OrgIcon name={organization.replace(/\(주\)|주식회사/g, '').trim() || organization} color="var(--blue)" />
                                     <span className="home-rec-info">
                                         <small>{organization}</small>
                                         <b>{posting.title}</b>

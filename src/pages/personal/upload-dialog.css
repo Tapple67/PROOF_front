@@ -1,7 +1,7 @@
 /* 자료 올리기 창 */
-.ud { width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 0; border: 0; border-radius: 16px; background: #fff; color: var(--ink); box-shadow: 0 20px 60px rgba(15, 30, 46, .25); overflow-y: auto; }
+.ud { width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 0; border: 0; border-radius: var(--radius-lg); background: #fff; color: var(--ink); box-shadow: 0 20px 60px rgba(15, 30, 46, .25); overflow-y: auto; }
 .ud::backdrop { background: rgba(15, 30, 46, .45); }
 .ud-body { min-width: 0; margin: 0; padding: 28px; border: 0; }
 .ud h2 { margin: 0; font-size: 20px; color: var(--navy); }
-.ud-x { width: 40px; height: 40px; margin: -8px -8px -8px 0; border: 0; border-radius: 8px; background: transparent; color: #5f6c79; font-size: 16px; }
-.ud-x:hover { background: #f2f5f8; }
+.ud-x { width: 40px; height: 40px; margin: -8px -8px -8px 0; border: 0; border-radius: 8px; background: transparent; color: var(--ink-2); font-size: 16px; }
+.ud-x:hover { background: var(--bg-2); }

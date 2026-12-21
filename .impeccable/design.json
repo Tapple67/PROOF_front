@@ -1,0 +1,247 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-21T21:00:00+09:00",
+  "title": "Design System: PROOF · 프루프",
+  "extensions": {
+    "colorMeta": {
+      "navy": {
+        "role": "primary",
+        "displayName": "코치 남색 (Coach Navy)",
+        "canonical": "#0f3a5c",
+        "tonalRamp": [
+          "#0b1a26",
+          "#0f1e2e",
+          "#0f3a5c",
+          "#2c5577",
+          "#4d7393",
+          "#8aa5bd",
+          "#c7d5e2",
+          "#eef3f8"
+        ]
+      },
+      "blue": {
+        "role": "secondary",
+        "displayName": "안내 파랑 (Guide Blue)",
+        "canonical": "#0873b0",
+        "tonalRamp": [
+          "#06263a",
+          "#0a4a72",
+          "#0873b0",
+          "#3d93c8",
+          "#7db7dd",
+          "#b9dcf3",
+          "#e3f1fb",
+          "#f4f9fd"
+        ]
+      },
+      "bg": {
+        "role": "neutral",
+        "displayName": "바탕 (Base)",
+        "canonical": "#f7f9fb",
+        "tonalRamp": [
+          "#1b2a38",
+          "#5f6c79",
+          "#9aa6b2",
+          "#d5dde6",
+          "#e2e8ef",
+          "#eef2f6",
+          "#f7f9fb",
+          "#ffffff"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "홈 제목, 홈 큰 안내 카드 제목."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "화면 제목 · 공고 상세 제목, 남색."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "카드 제목, 남색."
+      },
+      "nav": {
+        "displayName": "Nav",
+        "purpose": "상단 글자 탭."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "기본 본문, 버튼, 왼쪽 메뉴."
+      },
+      "body-sm": {
+        "displayName": "Body small",
+        "purpose": "칩, 필터 탭, 보조 설명."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "배지, 표 머리글, 메뉴 묶음 이름."
+      },
+      "score": {
+        "displayName": "Score",
+        "purpose": "매칭률 숫자 (tabular-nums)."
+      }
+    },
+    "shadows": [
+      {
+        "name": "pop",
+        "value": "0 12px 32px rgba(15, 30, 46, .12), 0 2px 6px rgba(15, 30, 46, .06)",
+        "purpose": "알림(toast)."
+      },
+      {
+        "name": "floating",
+        "value": "0 8px 24px rgba(15, 58, 92, .12)",
+        "purpose": "펼침 메뉴 · 떠 있는 패널."
+      },
+      {
+        "name": "modal",
+        "value": "0 20px 60px rgba(15, 30, 46, .25)",
+        "purpose": "대화 상자."
+      },
+      {
+        "name": "ring",
+        "value": "0 0 0 3px rgba(8, 115, 176, .16)",
+        "purpose": "입력칸 포커스 링."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out-quint",
+        "value": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "모드 전환 밑줄(0.32s), 왼쪽 메뉴 들어오기(0.3s)."
+      },
+      {
+        "name": "state",
+        "value": "0.15s",
+        "purpose": "버튼 · 메뉴 · 입력칸의 바탕 · 테두리 · 글자색 변화."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone",
+        "value": "480px"
+      },
+      {
+        "name": "narrow",
+        "value": "680px"
+      },
+      {
+        "name": "tablet",
+        "value": "1050px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "한 영역의 주요 행동 하나.",
+      "html": "<button class=\"ds-btn ds-btn-primary\">공고 추천 받기</button>",
+      "css": ".ds-btn { border: 1px solid #d5dde6; background: #fff; color: #1b2a38; border-radius: 8px; padding: 9px 16px; font: 600 14px/20px 'Pretendard Variable', Pretendard, -apple-system, 'Noto Sans KR', sans-serif; cursor: pointer; transition: background-color .15s, border-color .15s; } .ds-btn-primary { background: #0873b0; border-color: #0873b0; color: #fff; } .ds-btn-primary:hover { background: #0f3a5c; border-color: #0f3a5c; } .ds-btn:focus-visible { outline: 2px solid #0873b0; outline-offset: 2px; } .ds-btn:active { filter: brightness(.96); }"
+    },
+    {
+      "name": "Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "보조 행동.",
+      "html": "<button class=\"ds-btn\">내 자료 관리</button>",
+      "css": ".ds-btn { border: 1px solid #d5dde6; background: #fff; color: #1b2a38; border-radius: 8px; padding: 9px 16px; font: 600 14px/20px 'Pretendard Variable', Pretendard, -apple-system, 'Noto Sans KR', sans-serif; cursor: pointer; transition: background-color .15s, border-color .15s; } .ds-btn:hover { background: #f7f9fb; border-color: #9aa6b2; } .ds-btn:focus-visible { outline: 2px solid #0873b0; outline-offset: 2px; } .ds-btn:active { background: #eef2f6; }"
+    },
+    {
+      "name": "Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "입력칸, 포커스는 파랑 테두리.",
+      "html": "<label class=\"ds-field\"><span>이메일</span><input class=\"ds-input\" placeholder=\"you@example.com\"></label>",
+      "css": ".ds-field { display: block; font-family: 'Pretendard Variable', Pretendard, -apple-system, 'Noto Sans KR', sans-serif; } .ds-field span { display: block; font-size: 13px; font-weight: 600; color: #1b2a38; margin-bottom: 6px; } .ds-input { width: 100%; box-sizing: border-box; border: 1px solid #d5dde6; border-radius: 8px; padding: 11px 14px; background: #fff; font: 14px/20px 'Pretendard Variable', Pretendard, -apple-system, 'Noto Sans KR', sans-serif; color: #1b2a38; transition: border-color .15s, box-shadow .15s; } .ds-input::placeholder { color: #9aa6b2; } .ds-input:hover { border-color: #9aa6b2; } .ds-input:focus-visible { outline: none; border-color: #0873b0; box-shadow: 0 0 0 3px rgba(8, 115, 176, .16); }"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "평평한 흰 카드, 테두리로 구분.",
+      "html": "<section class=\"ds-card\"><div class=\"ds-card-head\"><h3>최근 자료로 추천한 공고</h3></div><p>넥스트소프트 · 백엔드 개발자 <b>60%</b></p></section>",
+      "css": ".ds-card { background: #fff; border: 1px solid #e2e8ef; border-radius: 12px; padding: 24px; font: 14px/1.5 'Pretendard Variable', Pretendard, -apple-system, 'Noto Sans KR', sans-serif; color: #1b2a38; } .ds-card-head { border-bottom: 1px solid #e2e8ef; padding-bottom: 14px; margin-bottom: 16px; } .ds-card h3 { margin: 0; font-size: 17px; letter-spacing: -0.02em; color: #0f3a5c; } .ds-card b { color: #0f3a5c; font-variant-numeric: tabular-nums; } .ds-card:hover { border-color: #d5dde6; } .ds-card:focus-visible { outline: 2px solid #0873b0; } .ds-card:active { background: #f7f9fb; }"
+    },
+    {
+      "name": "Status Badges",
+      "kind": "chip",
+      "refersTo": "badge",
+      "description": "판정 결과는 상태색으로만.",
+      "html": "<span class=\"ds-badge ds-ok\">충족</span> <span class=\"ds-badge ds-part\">부분</span> <span class=\"ds-badge ds-miss\">미충족</span>",
+      "css": ".ds-badge { display: inline-block; border-radius: 6px; padding: 3px 8px; font: 600 12px/18px 'Pretendard Variable', Pretendard, -apple-system, 'Noto Sans KR', sans-serif; } .ds-ok { background: #e3f6ec; color: #137a48; } .ds-part { background: #fdf1d3; color: #8a5a00; } .ds-miss { background: #fde7ed; color: #b4234a; } .ds-badge:hover { filter: brightness(0.98); } .ds-badge:focus-visible { outline: 2px solid #0873b0; } .ds-badge:active { filter: brightness(0.95); }"
+    },
+    {
+      "name": "Mode Switch",
+      "kind": "nav",
+      "refersTo": "mode-switch-active",
+      "description": "상단바의 같은 폭 글자 탭 두 개(공고 · 마이페이지). 남색 2px 밑줄이 0.32s로 옆으로 미끄러진다.",
+      "html": "<div class=\"ds-mode\" data-mode=\"postings\"><span class=\"ds-thumb\"></span><button aria-pressed=\"true\">공고</button><button aria-pressed=\"false\">마이페이지</button></div>",
+      "css": ".ds-mode { position: relative; display: inline-grid; grid-template-columns: 1fr 1fr; height: 64px; border-bottom: 1px solid #e2e8ef; background: #fff; font-family: 'Pretendard Variable', Pretendard, -apple-system, 'Noto Sans KR', sans-serif; } .ds-thumb { position: absolute; left: 14px; bottom: -1px; width: calc(50% - 28px); height: 2px; border-radius: 2px; background: #0f3a5c; transition: transform .32s cubic-bezier(0.22, 1, 0.36, 1); } .ds-mode:hover .ds-thumb { transform: translateX(calc(100% + 28px)); } .ds-mode button { padding: 0 14px; border: 0; background: transparent; color: #5f6c79; font: 600 15px 'Pretendard Variable', Pretendard, -apple-system, 'Noto Sans KR', sans-serif; cursor: pointer; white-space: nowrap; } .ds-mode button[aria-pressed=\"true\"] { color: #0f3a5c; } .ds-mode button:focus-visible { outline: 2px solid #0873b0; outline-offset: -6px; border-radius: 10px; } .ds-mode button:active { color: #1b2a38; }"
+    },
+    {
+      "name": "Side Navigation",
+      "kind": "nav",
+      "refersTo": "side-nav-active",
+      "description": "상자 없는 왼쪽 목록. 선택 항목은 흰 바탕 + 1px 선 + 남색 글자 + 파랑 아이콘, 좁은 화면에서는 가로 알약 메뉴.",
+      "html": "<nav class=\"ds-side\"><div class=\"ds-side-title\">마이페이지</div><a class=\"on\" href=\"#\">내 자료</a><a href=\"#\">경험 공간</a><a href=\"#\">자소서 첨삭</a></nav>",
+      "css": ".ds-side { width: 208px; padding: 12px; background: #f7f9fb; display: flex; flex-direction: column; gap: 2px; font-family: 'Pretendard Variable', Pretendard, -apple-system, 'Noto Sans KR', sans-serif; } .ds-side-title { padding: 0 12px 8px; color: #9aa6b2; font-size: 12px; font-weight: 600; } .ds-side a { padding: 9px 12px; border: 1px solid transparent; border-radius: 8px; color: #5f6c79; font-size: 14px; font-weight: 500; text-decoration: none; transition: background-color .15s, color .15s; } .ds-side a:hover { background: #eef2f6; color: #1b2a38; } .ds-side a.on { background: #fff; border-color: #e2e8ef; color: #0f3a5c; font-weight: 700; } .ds-side a:focus-visible { outline: 2px solid #0873b0; outline-offset: 1px; } .ds-side a:active { background: #eef2f6; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "든든한 코치 (The Steady Coach)",
+    "overview": "PROOF는 취업 준비를 옆에서 붙잡아 주는 코치처럼 보여야 한다. 모습은 이 분야의 표준(흰 카드 · 요건 목록 · 점수 요약)을 원티드와 리니어 수준의 정밀도로 만든다. 장식 대신 간격, 글자 단계, 상태 표시의 일관성으로 신뢰를 만든다.\n\n흰 상단바에 글자 탭과 남색 밑줄, 왼쪽에 조용한 세부 메뉴, 바탕 위에 1px 선을 두른 흰 카드. 그림자는 떠 있는 요소에만 쓴다.",
+    "keyCharacteristics": [
+      "테마색은 남색 · 파랑 · 바탕 세 가지뿐이다.",
+      "평평한 화면: 1px `line` 테두리와 바탕 농도로 층을 나눈다.",
+      "글꼴은 Pretendard 하나, 제목은 -0.02em.",
+      "모서리는 6 · 8 · 12 · 16 · 999px 다섯 단계.",
+      "판정은 상태색과 글자로 함께 말한다.",
+      "움직임은 상태 변화에만, 0.15~0.32s."
+    ],
+    "rules": [
+      {
+        "name": "The Three Colors Rule",
+        "body": "테마색은 남색 · 파랑 · 바탕 세 가지뿐이다. 새 색상이 필요하면 먼저 이 세 색의 농도로 풀고, 그래도 안 되면 `:root`에 변수를 추가한 뒤에 쓴다. CSS · JSX에 색 값(#...)을 직접 적지 않는다.",
+        "section": "colors"
+      },
+      {
+        "name": "The Status Speaks Rule",
+        "body": "초록 · 노랑 · 빨강은 판정과 상태(충족 · 부분 · 미충족, 성공 · 경고 · 오류)에만 쓴다. 꾸밈에 쓰지 않는다.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Blue Action Rule",
+        "body": "한 화면 영역에서 파랑으로 채운 주요 버튼은 하나만 둔다. 나머지는 흰 바탕 버튼이다.",
+        "section": "colors"
+      },
+      {
+        "name": "The Weight Not Color Rule",
+        "body": "제목의 위계는 크기와 굵기로 만든다. 제목을 파랑으로 칠하지 않는다(제목은 남색 또는 `ink`).",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Until Floating Rule",
+        "body": "카드와 목록에는 그림자를 넣지 않는다. 그림자는 다른 요소 위에 겹쳐 뜨는 것(모달, 펼침 메뉴, 모드 전환 손잡이, 챗봇 창)에만 쓴다.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do 색은 항상 `var(--navy)`, `var(--blue)`, `var(--bg)`와 그 농도 · 회색 · 상태색 변수로 쓴다.",
+      "Do 판정 결과는 초록(충족) · 노랑(부분) · 빨강(미충족)으로, 글자와 함께 보여 준다.",
+      "Do 한 영역의 주요 행동 하나만 파랑 채움 버튼(`.btn.primary`)으로 만든다.",
+      "Do 층은 1px `--line` 테두리와 바탕 농도로 나눈다.",
+      "Do 새 움직임에는 `prefers-reduced-motion` 대체를 함께 넣는다."
+    ],
+    "donts": [
+      "Don't CSS나 JSX에 `#0873b0` 같은 색 값을 직접 적지 않는다(구글 · GitHub 로고 고유색만 예외).",
+      "Don't 남색 · 파랑 · 바탕 밖의 새 테마색(보라 강조, 주황 포인트, 그라데이션 무지개 등)을 추가하지 않는다.",
+      "Don't 카드와 목록에 그림자를 넣지 않는다.",
+      "Don't 상태색(초록 · 노랑 · 빨강)을 꾸밈용으로 쓰지 않는다.",
+      "Don't 제목을 파랑으로 칠하지 않는다."
+    ]
+  }
+}

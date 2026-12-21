@@ -251,7 +251,7 @@ function MindMap({ categories, nodes, selectedId, fitKey }) {
                 >
                     <svg width={map.width} height={map.height} viewBox={`0 0 ${map.width} ${map.height}`} aria-hidden="true">
                         {map.lines.map((line, index) => (
-                            <path key={index} d={line} fill="none" stroke="#c9d6e3" strokeWidth="1.5" strokeLinejoin="round" />
+                            <path key={index} d={line} fill="none" stroke="var(--line-2)" strokeWidth="1.5" strokeLinejoin="round" />
                         ))}
                     </svg>
                     <div className="node root" style={{ left: map.root.x, top: map.root.y }}>{loginName('나')}</div>

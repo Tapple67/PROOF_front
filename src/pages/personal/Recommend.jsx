@@ -42,8 +42,8 @@ const PARSE_LABEL = { PENDING: ['추출 대기', 'b-yellow'], FAILED: ['추출 �
 
 const shortDate = value => (value ? value.slice(5, 10).replace('-', '.') : '');
 
-// 자료별 버전을 모두 불러와 종류별 선택지로 바꾼다.
-async function loadOptions() {
+// 자료별 버전을 모두 불러와 종류별 선택지로 바꾼다. (홈의 추천 공고 상자도 쓴다)
+export async function loadOptions() {
     const documents = (await getDocuments())
         .filter(doc => COLUMNS.some(column => column.type === doc.docType));
     const details = await Promise.all(documents.map(doc => getDocument(doc.documentId)));
@@ -69,7 +69,7 @@ async function loadOptions() {
 }
 
 // 처음 열면 종류마다 사용할 수 있는 가장 최근 버전을 골라 둔다.
-function defaultSelection(options) {
+export function defaultSelection(options) {
     const selected = [];
     COLUMNS.forEach(column => {
         const ready = options.filter(option => option.type === column.type && option.ready);

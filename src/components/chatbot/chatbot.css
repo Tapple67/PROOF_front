@@ -9,7 +9,10 @@
   align-items: flex-end;
   gap: 14px;
   font-family: var(--font);
+  /* 위젯 상자의 빈 자리는 클릭이 아래 화면으로 통과되게 한다 (보이는 버튼·창만 클릭을 받음) */
+  pointer-events: none;
 }
+.cb-panel, .cb-fab, .cb-teaser-raccoon, .cb-teaser-bubble { pointer-events: auto; }
 
 /* 도움말 버튼 */
 .cb-fab {

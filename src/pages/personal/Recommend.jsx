@@ -4,6 +4,8 @@ import { getDocument, getDocuments } from '../../api/api';
 import { recommendPostings } from '../../api/analysisApi';
 import { getPostings } from '../../api/postingApi';
 import { OrgIcon } from '../../components/ui';
+import DocumentUploadDialog from './DocumentUploadDialog';
+import { useParseWatch } from './useParseWatch';
 
 export function RecommendProgress() {
     return <Navigate to="/p/recommend" replace />;
@@ -83,6 +85,30 @@ export function RecommendResult() {
     const [options, setOptions] = useState(null);
     const [selected, setSelected] = useState([]);
     const [error, setError] = useState('');
+    const [uploadType, setUploadType] = useState(null);
+    // 이 화면에서 올린 자료 ID. 추출이 끝나면 자동으로 골라 준다.
+    const uploaded = useRef([]);
+
+    // 올린 자료를 목록에 반영한다. 다시 불러오지 못하면 지금 목록을 그대로 둔다.
+    async function refresh() {
+        const items = await loadOptions().catch(() => null);
+        if (!items) return;
+        setOptions(items);
+
+        const ready = items.filter(item => item.ready && uploaded.current.includes(item.documentId));
+        if (!ready.length) return;
+        uploaded.current = uploaded.current.filter(id => !ready.some(item => item.documentId === id));
+        setSelected(current => ready.reduce((ids, item) => {
+            const multi = COLUMNS.find(column => column.type === item.type).multi;
+            const taken = items.some(other => other.type === item.type && ids.includes(other.versionId));
+            return multi || !taken ? [...ids, item.versionId] : ids;
+        }, current));
+    }
+
+    useParseWatch(
+        (options ?? []).filter(option => option.parseStatus === 'PENDING').map(option => option.versionId).join(','),
+        refresh,
+    );
 
     useEffect(() => {
         let active = true;
@@ -159,7 +185,7 @@ export function RecommendResult() {
                                     {items.length === 0 ? (
                                         <div className="pf-empty-slot">
                                             <span>등록한 {column.label} 없음</span>
-                                            <Link className="btn pf-btn" to="/p/documents">+ {column.upload}</Link>
+                                            <button type="button" className="btn pf-btn" onClick={() => setUploadType(column.type)}>+ {column.upload}</button>
                                         </div>
                                     ) : items.map(option => {
                                         const on = selected.includes(option.versionId);
@@ -202,6 +228,18 @@ export function RecommendResult() {
                     추천 받기 →
                 </button>
             </div>
+
+            {uploadType && (
+                <DocumentUploadDialog
+                    docType={uploadType}
+                    onClose={() => setUploadType(null)}
+                    onDone={result => {
+                        uploaded.current.push(result.documentId);
+                        setUploadType(null);
+                        refresh();
+                    }}
+                />
+            )}
         </div>
     );
 }
@@ -390,8 +428,7 @@ export function PublishedPostings({ limit }) {
     return visiblePostings.map(posting => <PostingRow key={posting.id} posting={posting} />);
 }
 
-// summary를 넘기면 공고명 아래에 조건을 한 줄로 보여 준다.
-export function PostingRow({ posting, summary }) {
+function PostingRow({ posting }) {
     const organization = posting.orgName || '기업';
     const detailPath = '/p/postings/' + (posting.postingId ?? posting.id);
 
@@ -401,7 +438,6 @@ export function PostingRow({ posting, summary }) {
             <div>
                 <div className="small muted">{organization}</div>
                 <Link to={detailPath}><b>{posting.title}</b></Link>
-                {summary && <div className="small muted">{summary}</div>}
             </div>
             <span className="spacer" />
             <Link className="btn" to={detailPath + '?compare=1'}>내 자료와 비교</Link>

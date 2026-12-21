@@ -41,3 +41,10 @@
 .ad-acts { display: flex; justify-content: flex-end; gap: 8px; }
 .ad-reject, .ad-handle { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--line); padding-top: 16px; }
 .ad-reject .input, .ad-handle .input { min-height: 44px; }
+
+/* 푸시 보내기 */
+.ad-push { display: flex; flex-direction: column; gap: 10px; }
+.ad-push-targets { display: flex; flex-direction: column; gap: 6px; }
+.ad-push textarea.input { resize: vertical; min-height: 72px; }
+.ad-push-preview { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); }
+.ad-push-preview span:last-child { white-space: pre-wrap; word-break: break-word; }

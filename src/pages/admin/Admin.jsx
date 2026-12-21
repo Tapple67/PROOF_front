@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { getApplications, getCompanies, getCompanyRegCert, getQueue, getReports, handleReport, postingOf, retryAnalysis, reviewCompany } from '../../api/api';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { getApplications, getChurnRisks, getCompanies, getCompanyRegCert, getPushSummary, getQueue, getReports, handleReport, postingOf, retryAnalysis, reviewCompany, runChurnScore, sendAdminPush } from '../../api/api';
 import { getPostingPage } from '../../api/postingApi';
 import { MessageSlot, PageHead, StableLabel, useLoad, useToast } from '../../components/ui';
 import './admin.css';
@@ -350,3 +350,129 @@ export function Queue() {
             <td>{x.status === 'FAILED' && <button className="btn primary" onClick={async () => { await retryAnalysis(x.analysisId); reload(); }}>재시도</button>}</td></tr>))}</tbody></table></div>
     </>);
 }
+
+// 이탈 위험 회원 — 매일 15:10 채점 결과 (행동 로그 → 특징 6개 → 모델). 점수는 확률이 아니라 순서로만 본다
+const topPct = (rank) => `상위 ${Math.max(1, Math.round((1 - rank) * 100))}%`;
+export function ChurnRisks() {
+    const [date, setDate] = useState('');
+    const [data, error, reload] = useApi(() => getChurnRisks({ date, limit: 100 }), [date]);
+    const [busy, setBusy] = useState(false);
+    const [picked, setPicked] = useState([]);
+    const [toast, show] = useToast();
+    const navigate = useNavigate();
+    const users = data?.users ?? [];
+    const risky = users.filter(u => u.riskRank > 0.9);
+    const toggle = (id) => setPicked(p => (p.includes(id) ? p.filter(x => x !== id) : [...p, id]));
+    const score = async () => {
+        setBusy(true);
+        try {
+            const r = await runChurnScore();
+            show(`${r.scored}명 채점 · 위험 ${r.risky}명 · 푸시 ${r.pushed}명`);
+            setDate('');
+            reload();
+        } catch (e) {
+            show(e.message);
+        } finally {
+            setBusy(false);
+        }
+    };
+    return (<>
+      <PageHead title="이탈 위험 회원" desc="최근 7일 안에 활동한 개인 회원을 매일 15:10에 채점해요. 점수는 확률이 아니라 위험한 순서를 보는 값이에요"/>
+      <div className="row" style={{ marginBottom: 16, flexWrap: 'wrap', gap: 8 }}>
+        <span className="small muted">채점일</span>
+        <input className="input" type="date" style={{ width: 170 }} aria-label="채점일" value={date || data?.scoredOn || ''} onChange={e => { setDate(e.target.value); setPicked([]); }}/>
+        <span className="spacer"/>
+        <button type="button" className="btn pf-btn" disabled={busy} onClick={score}><StableLabel labels={['지금 채점하기', '채점 중…']} current={busy ? '채점 중…' : '지금 채점하기'}/></button>
+        <button type="button" className="btn primary pf-btn" disabled={picked.length === 0} onClick={() => navigate('/a/push', { state: { userIds: picked } })}>고른 {picked.length}명에게 푸시</button>
+      </div>
+      {error ? <LoadError error={error}/> : !data ? null : (<>
+        <div className="ad-stats" style={{ marginBottom: 16 }}>
+          <div className="ad-stat"><span className="ad-stat-label">채점한 회원</span><b className={`ad-stat-num ${users.length ? '' : 'none'}`}>{users.length}</b><span className="ad-stat-sub">{data.scoredOn ? `${data.scoredOn} 기준` : '아직 채점 기록이 없어요'}</span></div>
+          <div className="ad-stat"><span className="ad-stat-label">위험 상위 10%</span><b className={`ad-stat-num ${risky.length ? 'danger' : 'none'}`}>{risky.length}</b><span className="ad-stat-sub">이탈 방지 푸시 대상</span></div>
+          <div className="ad-stat"><span className="ad-stat-label">푸시 보냄</span><b className="ad-stat-num">{users.filter(u => u.pushedAt).length}</b><span className="ad-stat-sub">같은 회원에게는 7일에 한 번</span></div>
+        </div>
+        <div className="pf-card">
+          {users.length === 0 ? <p className="ad-empty">채점한 회원이 없어요. 회원 행동 로그가 쌓이면 다음 채점부터 보여요.</p> : (
+            <table className="table"><thead><tr><th style={{ width: 36 }}></th><th>회원</th><th>위험 순위</th><th>점수</th><th>이유</th><th>푸시</th></tr></thead>
+              <tbody>{users.map(u => (<tr key={u.userId}>
+                <td><input type="checkbox" aria-label={`${u.name ?? u.userId} 고르기`} checked={picked.includes(u.userId)} onChange={() => toggle(u.userId)}/></td>
+                <td><b>{u.name ?? '(탈퇴한 회원)'}</b> <span className="small muted">#{u.userId}</span></td>
+                <td><span className={`badge ${u.riskRank > 0.9 ? 'b-red' : u.riskRank > 0.7 ? 'b-yellow' : 'b-gray'}`}>{topPct(u.riskRank)}</span></td>
+                <td className="small">{u.score.toFixed(3)}</td>
+                <td className="small">{u.reasons.length ? u.reasons.join(' · ') : '-'}</td>
+                <td className="small muted">{u.pushedAt ?? '-'}</td>
+              </tr>))}</tbody></table>)}
+        </div>
+      </>)}
+      {toast}
+    </>);
+}
+
+// 푸시 보내기 — 받는 사람(전체 · 이탈 위험 회원 · 고른 회원) · 제목 · 본문
+const PUSH_TARGETS = [['ALL', '앱을 쓰는 모든 회원'], ['CHURN_RISK', '이탈 위험 회원 (최근 채점 상위 10%)'], ['USERS', '고른 회원']];
+export function PushSend() {
+    const { state } = useLocation();
+    const presetIds = state?.userIds ?? [];
+    const [target, setTarget] = useState(presetIds.length ? 'USERS' : 'ALL');
+    const [emails, setEmails] = useState('');
+    const [userIds, setUserIds] = useState(presetIds);
+    const [title, setTitle] = useState('');
+    const [body, setBody] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [result, setResult] = useState(null);
+    const [err, setErr] = useState(null);
+    const [summary] = useApi(() => getPushSummary(), []);
+    const emailList = emails.split(/[\s,;]+/).map(e => e.trim()).filter(Boolean);
+    const noReceiver = target === 'USERS' && emailList.length === 0 && userIds.length === 0;
+    const canSend = title.trim() && body.trim() && !noReceiver && !busy;
+    const send = async () => {
+        const who = target === 'USERS' ? `고른 회원 ${userIds.length + emailList.length}명` : PUSH_TARGETS.find(([k]) => k === target)[1];
+        if (!window.confirm(`${who}에게 푸시를 보낼까요?\n\n${title.trim()}\n${body.trim()}`))
+            return;
+        setBusy(true);
+        setErr(null);
+        setResult(null);
+        try {
+            setResult(await sendAdminPush({ target, userIds: target === 'USERS' ? userIds : [], emails: target === 'USERS' ? emailList : [], title: title.trim(), body: body.trim() }));
+        } catch (e) {
+            setErr(e.message);
+        } finally {
+            setBusy(false);
+        }
+    };
+    return (<>
+      <PageHead title="푸시 보내기" desc={`앱에 기기를 등록한 회원에게 알림을 보내요${summary ? ` · 지금 기기 등록 회원 ${summary.usersWithToken}명` : ''}`}/>
+      <div className="ad-two" style={{ marginTop: 0 }}>
+        <section className="pf-card ad-push" aria-label="푸시 작성">
+          <b className="small">받는 사람</b>
+          <div className="ad-push-targets" role="radiogroup" aria-label="받는 사람">
+            {PUSH_TARGETS.map(([k, l]) => (<label key={k} className="row small" style={{ gap: 6 }}><input type="radio" name="push-target" checked={target === k} onChange={() => setTarget(k)}/>{l}</label>))}
+          </div>
+          {target === 'USERS' && (<>
+            {userIds.length > 0 && <div className="row small" style={{ gap: 6, flexWrap: 'wrap' }}>
+              <span className="muted">이탈 위험 화면에서 고른 회원</span>{userIds.map(id => <span key={id} className="badge b-gray">#{id}</span>)}
+              <button type="button" className="pf-link" onClick={() => setUserIds([])}>비우기</button></div>}
+            <textarea className="input" rows={3} placeholder="받는 회원 이메일 (쉼표 · 줄바꿈으로 여러 명)" value={emails} onChange={e => setEmails(e.target.value)}/>
+          </>)}
+          <b className="small">제목</b>
+          <input className="input" maxLength={50} placeholder="예: 새 공고가 올라왔어요" value={title} onChange={e => setTitle(e.target.value)}/>
+          <b className="small">본문 <span className="muted">({body.length}/200)</span></b>
+          <textarea className="input" rows={4} maxLength={200} placeholder="알림에 보일 내용" value={body} onChange={e => setBody(e.target.value)}/>
+          <div className="ad-acts"><button type="button" className="btn primary pf-btn" disabled={!canSend} onClick={send}><StableLabel labels={['보내기', '보내는 중…']} current={busy ? '보내는 중…' : '보내기'}/></button></div>
+          <MessageSlot>{err && <p role="alert" style={{ color: 'var(--red)' }}>{err}</p>}</MessageSlot>
+        </section>
+        <aside className="pf-card ad-push" aria-label="미리보기 · 결과">
+          <b className="small">휴대폰 알림 미리보기</b>
+          <div className="ad-push-preview"><span className="small muted">PROOF · 지금</span><b>{title.trim() || '제목'}</b><span>{body.trim() || '본문'}</span></div>
+          {result && (<dl className="kv">
+            <dt>받는 사람</dt><dd>{result.targetUsers}명</dd>
+            <dt>보냄</dt><dd>{result.pushedUsers}명 (기기 {result.sent}대)</dd>
+            <dt>기기 없음</dt><dd>{result.noToken}명</dd>
+            {result.removedTokens > 0 && <><dt>지운 기기</dt><dd>{result.removedTokens}대 (앱 삭제 등)</dd></>}
+            {result.unknownEmails.length > 0 && <><dt>없는 이메일</dt><dd>{result.unknownEmails.join(', ')}</dd></>}
+          </dl>)}
+        </aside>
+      </div>
+    </>);
+}
+

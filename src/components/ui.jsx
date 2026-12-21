@@ -32,6 +32,7 @@ const COMPANY_NAV = [
 const ADMIN_NAV = [
     ['운영', [['/a', '대시보드', 'grid'], ['/a/applications', '지원 내역 · 제출본', 'file']]],
     ['관리', [['/a/companies', '기업 가입 승인', 'building'], ['/a/reports', '신고 처리', 'flag']]],
+    ['회원 관리', [['/a/churn', '이탈 위험 회원', 'alert'], ['/a/push', '푸시 보내기', 'bell']]],
     ['시스템', [['/a/queue', '분석 큐 · 재시도', 'refresh']]],
 ];
 
@@ -43,6 +44,8 @@ const ADMIN_ICON = {
     flag: 'M5 21V4M5 4h12l-2 4 2 4H5',
     refresh: 'M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4',
     logout: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10',
+    alert: 'M12 3l10 18H2zM12 10v5M12 18h.01',
+    bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0',
 };
 
 function AdminIcon({ name }) {

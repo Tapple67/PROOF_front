@@ -254,6 +254,25 @@ export const handleReport = (reportId, { status, handleNote, hideTarget }) =>
     });
 
 /**
+ * 관리자: 이탈 위험 회원 목록 — { date(yyyy-MM-dd, 없으면 가장 최근 채점일), limit(기본 50) }
+ * → { scoredOn, users: [{ userId, name, score(0~1, 순서용), riskRank(0~1, 1이 가장 위험), reasons[], pushedAt }] }
+ */
+export const getChurnRisks = (params) => request(`/api/v1/admin/churn/risks${query(params)}`);
+
+/** 관리자: 이탈 채점 지금 실행 → { scoredOn, modelVersion, scored, risky, pushed, alreadyPushed, noToken, sent } */
+export const runChurnScore = () => request('/api/v1/admin/churn/score', { method: 'POST' });
+
+/** 관리자: 푸시 화면 안내 → { usersWithToken } */
+export const getPushSummary = () => request('/api/v1/admin/push/summary');
+
+/**
+ * 관리자: 푸시 보내기 — { target: ALL|CHURN_RISK|USERS, userIds[], emails[], title(50자), body(200자) }
+ * → { targetUsers, pushedUsers, noToken, sent, removedTokens, unknownEmails[] }
+ */
+export const sendAdminPush = (payload) =>
+    request('/api/v1/admin/push/send', { method: 'POST', body: payload });
+
+/**
  * 신고 접수 (로그인한 회원) — { targetType: POSTING|ANALYSIS, targetId, reason(100자), memo(1000자, 선택) }
  * → { reportId, status, createdAt }. 오류: 404 대상 없음 · 403 남의 분석 결과 · 409 처리 전 신고가 이미 있음
  */

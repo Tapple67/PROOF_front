@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { KIND, VERDICT, getMe, kindClass, logout, rateClass } from '../api/api';
 import { ROLE_KEY, getAccessToken, getLoginUser, setLoginUser } from '../api/http';
 import logoNavy from '../assets/logo.svg';
@@ -30,10 +30,28 @@ const COMPANY_NAV = [
 ];
 
 const ADMIN_NAV = [
-    ['운영', [['/a', '대시보드'], ['/a/applications', '지원 내역 · 제출본']]],
-    ['관리', [['/a/companies', '기업 가입 승인'], ['/a/reports', '신고 처리']]],
-    ['시스템', [['/a/queue', '분석 큐 · 재시도']]],
+    ['운영', [['/a', '대시보드', 'grid'], ['/a/applications', '지원 내역 · 제출본', 'file']]],
+    ['관리', [['/a/companies', '기업 가입 승인', 'building'], ['/a/reports', '신고 처리', 'flag']]],
+    ['시스템', [['/a/queue', '분석 큐 · 재시도', 'refresh']]],
 ];
+
+// 관리자 메뉴 아이콘 (선 아이콘, 글자색을 따라감)
+const ADMIN_ICON = {
+    grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+    file: 'M14 3H6v18h12V7zM14 3v4h4M9 12h6M9 16h6',
+    building: 'M4 21V5l8-2v18M12 9h8v12M7 8h2M7 12h2M7 16h2M15 13h2M15 17h2M2 21h20',
+    flag: 'M5 21V4M5 4h12l-2 4 2 4H5',
+    refresh: 'M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4',
+    logout: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10',
+};
+
+function AdminIcon({ name }) {
+    return (
+        <svg className="admin-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d={ADMIN_ICON[name]} />
+        </svg>
+    );
+}
 
 export function Logo({ tag, white }) {
     return (
@@ -81,31 +99,46 @@ function SignOutButton() {
     );
 }
 
+// 개인 · 기업 화면이 함께 쓰는 둥근 상단 메뉴 (로고 · 메뉴 · 계정 세 덩어리)
+function RoundHeader({ home, tag, menuLabel, nav, account }) {
+    return (
+        <header className="personal-header">
+            <div className="personal-header-inner">
+                <NavLink className="personal-brand" to={home} aria-label="PROOF 홈">
+                    <Logo tag={tag} />
+                </NavLink>
+
+                <nav className="personal-navigation" aria-label={menuLabel}>
+                    {nav.map(([to, label, end]) => (
+                        <NavLink key={to} to={to} end={end}>{label}</NavLink>
+                    ))}
+                </nav>
+
+                <div className="personal-account">
+                    {account}
+                    <SignOutButton />
+                </div>
+            </div>
+        </header>
+    );
+}
+
 export function PersonalLayout() {
     const memberName = loginName('회원');
 
     return (
         <div className="shell personal-shell">
-            <header className="personal-header">
-                <div className="personal-header-inner">
-                    <NavLink className="personal-brand" to="/p" aria-label="PROOF 홈">
-                        <Logo />
-                    </NavLink>
-
-                    <nav className="personal-navigation" aria-label="개인 회원 메뉴">
-                        <NavLink to="/p" end>홈</NavLink>
-                        {PERSONAL_NAV.map(([to, label]) => (
-                            <NavLink key={to} to={to}>{label}</NavLink>
-                        ))}
-                    </nav>
-
-                    <div className="personal-account">
+            <RoundHeader
+                home="/p"
+                menuLabel="개인 회원 메뉴"
+                nav={[['/p', '홈', true], ...PERSONAL_NAV]}
+                account={(
+                    <>
                         <span className="avatar" aria-hidden="true">{memberName.charAt(0)}</span>
                         <b>{memberName}</b>
-                        <SignOutButton />
-                    </div>
-                </div>
-            </header>
+                    </>
+                )}
+            />
 
             <main className="main">
                 <div className="container"><Outlet /></div>
@@ -184,18 +217,14 @@ function ApprovalBanner() {
 
 export function CompanyLayout() {
     return (
-        <div className="shell">
-            <header className="header">
-                <div className="container">
-                    <NavLink to="/c"><Logo tag="기업" /></NavLink>
-                    <nav className="nav" aria-label="기업 메뉴">
-                        {COMPANY_NAV.map(([to, label]) => (
-                            <NavLink key={to} to={to} end={to === '/c'}>{label}</NavLink>
-                        ))}
-                    </nav>
-                    <div className="right"><CompanyWho /><SignOutButton /></div>
-                </div>
-            </header>
+        <div className="shell personal-shell">
+            <RoundHeader
+                home="/c"
+                tag="기업"
+                menuLabel="기업 메뉴"
+                nav={COMPANY_NAV.map(([to, label]) => [to, label, to === '/c'])}
+                account={<CompanyWho />}
+            />
 
             <main className="main">
                 <div className="container"><ApprovalBanner /><Outlet /></div>
@@ -208,6 +237,9 @@ export function CompanyLayout() {
 
 export function AdminLayout() {
     const signOut = useSignOut();
+    const { pathname } = useLocation();
+    const current = ADMIN_NAV.flatMap(([, items]) => items)
+        .find(([to]) => (to === '/a' ? pathname === '/a' || pathname === '/a/' : pathname.startsWith(to)));
 
     return (
         <div className="admin">
@@ -223,22 +255,22 @@ export function AdminLayout() {
                 {ADMIN_NAV.map(([section, items]) => (
                     <div key={section}>
                         <div className="sec">{section}</div>
-                        {items.map(([to, label]) => (
-                            <NavLink key={to} to={to} end={to === '/a'}>▢ {label}</NavLink>
+                        {items.map(([to, label, icon]) => (
+                            <NavLink key={to} to={to} end={to === '/a'}><AdminIcon name={icon} />{label}</NavLink>
                         ))}
                     </div>
                 ))}
 
                 <div className="bottom">
                     <a href="/login" onClick={event => { event.preventDefault(); signOut(); }}>
-                        ⇄ 로그아웃
+                        <AdminIcon name="logout" />로그아웃
                     </a>
                 </div>
             </aside>
 
             <div className="admin-main">
                 <div className="admin-top">
-                    관리자 / <b>운영 콘솔</b>
+                    관리자 / <b>{current ? current[1] : '운영 콘솔'}</b>
                     <div className="right">{loginName('관리자')}</div>
                 </div>
                 <div className="admin-body"><Outlet /></div>

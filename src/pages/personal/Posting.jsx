@@ -7,10 +7,11 @@ import { EvidenceList, VerdictSummary } from '../../components/Evidence';
 import PostingOriginalFile from '../../components/PostingOriginalFile';
 import { ReportButton } from '../../components/Report';
 import {
-    CardHead, KindBadge, MessageSlot, OrgIcon, PageHead, Rate, StableLabel, VerdictBadge, useLoad, useToast,
+    CardHead, KindBadge, OrgIcon, PageHead, Rate, VerdictBadge, useLoad, useToast,
 } from '../../components/ui';
 import ApplyDialog from './ApplyDialog';
-import PostingVersionPicker from './PostingVersionPicker';
+import PostingVersionPicker, { pickedVersions, typeLabel, useDocumentVersions } from './PostingVersionPicker';
+import './posting.css';
 
 // 서버가 반환한 요건을 종류별로 표시한다.
 const GROUPS = [
@@ -19,6 +20,9 @@ const GROUPS = [
     ['DUTY', '담당 업무'],
     ['TALENT', '인재상 키워드'],
 ];
+
+// 자료 이름과 버전 (값이 없으면 "-")
+const versionLabel = (title, versionNo) => `${title || '-'}${versionNo != null ? ` v${versionNo}` : ''}`;
 
 export function PostingDetail() {
     const { postingId } = useParams();
@@ -46,9 +50,12 @@ function PostingDetailContent({ id, openComparison, initialVersionIds }) {
     // 관심 공고 오류는 화면 아래에 잠깐 띄운다 (머리글 아래에 문구가 끼어들어 본문이 밀리지 않게)
     const [toast, showToast] = useToast();
     const [savingBookmark, setSavingBookmark] = useState(false);
-    const [showVersionPicker, setShowVersionPicker] = useState(openComparison);
+    // 본문 보기: posting(공고 원문) · pick(자료 고르기) · result(매칭 결과)
+    const [view, setView] = useState(
+        openComparison ? (initialVersionIds?.length ? 'result' : 'pick') : 'posting',
+    );
+    const [documents, documentsError, reloadDocuments] = useDocumentVersions();
     const [documentVersionIds, setDocumentVersionIds] = useState(initialVersionIds ?? []);
-    const [selectedResumeVersions, setSelectedResumeVersions] = useState([]);
     const [comparison, setComparison] = useState(null);
     const [comparisonError, setComparisonError] = useState('');
     const [comparing, setComparing] = useState(false);
@@ -104,7 +111,7 @@ function PostingDetailContent({ id, openComparison, initialVersionIds }) {
             setApplying(true);
             return;
         }
-        setShowVersionPicker(true);
+        setView(comparing ? 'result' : 'pick');
         showToast(comparing ? '매칭률 계산이 끝나면 지원할 수 있어요.' : '자료를 골라 매칭률을 계산한 뒤 지원할 수 있어요.');
     }
 
@@ -129,23 +136,12 @@ function PostingDetailContent({ id, openComparison, initialVersionIds }) {
         }
     }
 
-    // 비교에 사용한 버전 중 이력서만 첨삭 화면의 미리 선택에 사용한다.
-function changeSelectedVersions(nextIds, changedVersion) {
-    setDocumentVersionIds(nextIds);
-    setSelectedResumeVersions(current => {
-        const remaining = current.filter(item =>
-            nextIds.includes(item.versionId) && item.versionId !== changedVersion?.versionId,
-        );
-
-        if (changedVersion?.docType === 'RESUME' && changedVersion.checked) {
-            return [...remaining, changedVersion];
-        }
-
-        return remaining;
-    });
-    setComparison(null);
-    setComparisonError('');
-}
+    // 고른 자료가 바뀌면 이전 비교 결과는 더 이상 맞지 않으므로 지운다.
+    function changeSelectedVersions(nextIds) {
+        setDocumentVersionIds(nextIds);
+        setComparison(null);
+        setComparisonError('');
+    }
 
     // 추천에서 넘어오면 추천에 쓴 자료로 저장된 분석 결과를 바로 불러온다.
     useEffect(() => {
@@ -154,10 +150,11 @@ function changeSelectedVersions(nextIds, changedVersion) {
         requestComparison(initialVersionIds);
     }, [initialVersionIds]);
 
-    // 현재 공고 ID와 선택한 자료 버전 ID로 매칭을 요청한다.
+    // 현재 공고 ID와 선택한 자료 버전 ID로 매칭을 요청한다. 결과는 한 화면에 크게 보여 준다.
     async function runComparison(event) {
         event.preventDefault();
         if (comparing || documentVersionIds.length === 0) return;
+        setView('result');
         await requestComparison(documentVersionIds);
     }
 
@@ -188,7 +185,6 @@ function changeSelectedVersions(nextIds, changedVersion) {
         return <div className="empty" role="status">공고를 불러오는 중이에요.</div>;
     }
 
-    const requirements = posting.requirements ?? [];
     const orgName = posting.orgName || '기업';
     const conditions = [
         posting.jobCategory,
@@ -204,61 +200,76 @@ function changeSelectedVersions(nextIds, changedVersion) {
     const applicants = posting.applicantCount > 0 && `지원자 ${posting.applicantCount.toLocaleString()}명`;
     const metadata = [...conditions, deadline, applicants].filter(Boolean).join(' · ');
 
+    const picked = pickedVersions(documents, documentVersionIds);
     const feedbackParams = new URLSearchParams({ postingId: String(id) });
 
     // 이력서를 한 버전만 골랐을 때 첨삭 화면에서 그 버전을 미리 선택한다.
-    if (selectedResumeVersions.length === 1) {
-        const resume = selectedResumeVersions[0];
-        feedbackParams.set('documentId', String(resume.documentId));
-        feedbackParams.set('versionId', String(resume.versionId));
+    const resumes = picked.filter(version => version.docType === 'RESUME');
+    if (resumes.length === 1) {
+        feedbackParams.set('documentId', String(resumes[0].documentId));
+        feedbackParams.set('versionId', String(resumes[0].versionId));
     }
+    const feedbackPath = `/p/cover-letter?${feedbackParams.toString()}`;
+
+    // 매칭을 한 번 요청하면 결과를 주인공으로, 자료 · 공고는 왼쪽 패널에서 다시 고를 수 있게 한다.
+    const hasResult = comparing || Boolean(comparison) || Boolean(comparisonError);
+    const docTypeOf = versionId => typeLabel(
+        documents?.find(document => document.versions.some(version => version.versionId === versionId))?.docType,
+    );
+    const chips = comparison
+        ? comparison.selectedVersions.map(version => ({
+            id: version.versionId,
+            type: docTypeOf(version.versionId),
+            label: versionLabel(version.title, version.versionNo),
+        }))
+        : picked.map(version => ({
+            id: version.versionId,
+            type: typeLabel(version.docType),
+            label: versionLabel(version.title, version.versionNo),
+        }));
 
     return (
         <>
-            <div className="card row" style={{ display: 'flex', flexWrap: 'wrap', marginBottom: 20 }}>
+            <header className="pd-head">
                 <OrgIcon name={orgName} color="var(--blue)" />
-                <div>
+                <div className="pd-head-info">
                     <div className="small muted">{orgName}</div>
-                    <h1 style={{ fontSize: 22 }}>{posting.title}</h1>
-                    {metadata && <div className="small muted">{metadata}</div>}
+                    <h1>{posting.title || '-'}</h1>
+                    <div className="small muted">{metadata || '-'}</div>
                 </div>
-                <span className="spacer" />
-                <button
-                    type="button"
-                    className="btn"
-                    onClick={toggleBookmark}
-                    disabled={bookmarked === null || savingBookmark}
-                    aria-pressed={bookmarked === true}
-                >
-                    <StableLabel
-                        labels={['관심 공고 저장', '관심 해제', '처리 중…']}
-                        current={savingBookmark ? '처리 중…' : bookmarked ? '관심 해제' : '관심 공고 저장'}
-                    />
-                </button>
-                <button
-                    type="button"
-                    className="btn primary"
-                    onClick={() => setShowVersionPicker(open => !open)}
-                    aria-expanded={showVersionPicker}
-                    aria-controls="posting-version-picker"
-                >
-                    <StableLabel
-                        labels={['내 자료와 비교', '자료 선택 닫기']}
-                        current={showVersionPicker ? '자료 선택 닫기' : '내 자료와 비교'}
-                    />
-                </button>
-                <Link to={`/p/cover-letter?${feedbackParams.toString()}`} className="btn">
-                    이력서 자기소개 첨삭
-                </Link>
-                {applied ? (
-                    <Link to="/p/applications" className="btn">지원 완료 · 내역 보기</Link>
-                ) : (
-                    <button type="button" className="btn primary" disabled={closed} onClick={startApply}>
-                        {closed ? '지원 마감' : '지원하기'}
+                <div className="pd-head-acts">
+                    <button
+                        type="button"
+                        className={`btn pd-icon${bookmarked ? ' on' : ''}`}
+                        onClick={toggleBookmark}
+                        disabled={bookmarked === null || savingBookmark}
+                        aria-pressed={bookmarked === true}
+                        aria-label="관심 공고"
+                        title={bookmarked ? '관심 공고 해제' : '관심 공고 저장'}
+                    >
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill={bookmarked ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+                            <path d="M6 3h12v18l-6-4.5L6 21z" />
+                        </svg>
                     </button>
-                )}
-                <ReportButton targetType="POSTING" targetId={id} label="공고 신고" />
-            </div>
+                    <button
+                        type="button"
+                        className="btn pf-btn"
+                        onClick={() => setView('pick')}
+                        aria-pressed={view === 'pick'}
+                    >
+                        내 자료와 비교
+                    </button>
+                    <Link to={feedbackPath} className="btn pf-btn">이력서 자기소개 첨삭</Link>
+                    {applied ? (
+                        <Link to="/p/applications" className="btn pf-btn">지원 완료 · 내역 보기</Link>
+                    ) : (
+                        <button type="button" className="btn primary pf-btn" disabled={closed} onClick={startApply}>
+                            {closed ? '지원 마감' : '지원하기'}
+                        </button>
+                    )}
+                    <MoreMenu postingId={id} />
+                </div>
+            </header>
 
             {applying && comparison && (
                 <ApplyDialog posting={posting} comparison={comparison} onClose={() => setApplying(false)} />
@@ -266,146 +277,257 @@ function changeSelectedVersions(nextIds, changedVersion) {
 
             {toast}
 
-            <div id="posting-version-picker" hidden={!showVersionPicker} style={{ marginBottom: 20 }}>
-                {showVersionPicker && (
-                    <>
-                        <p className="small muted">
-                            추출이 완료된 자료만 선택할 수 있어요. <Link to="/p/documents">내 자료 관리</Link>
-                        </p>
-                        <form onSubmit={runComparison}>
-                            {/* 매칭 요청이 진행되는 동안 자료 선택을 고정한다. */}
-                            <fieldset
-                                disabled={comparing}
-                                aria-label="비교할 자료 버전 선택"
-                                style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}
-                            >
-                                <PostingVersionPicker
-                                    documentVersionIds={documentVersionIds}
-                                    onSelectionChange={changeSelectedVersions}
-                                />
-                                <button
-                                    type="submit"
-                                    className="btn primary"
-                                    disabled={comparing || documentVersionIds.length === 0}
-                                    style={{ marginTop: 12 }}
-                                >
-                                    <StableLabel labels={['매칭률 계산', '매칭률 계산 중…']} current={comparing ? '매칭률 계산 중…' : '매칭률 계산'} />
-                                </button>
-                            </fieldset>
-                        </form>
-
-                        {/* 계산 중 안내와 오류가 같은 자리를 쓰므로 바뀌어도 결과 위치가 그대로다 */}
-                        <MessageSlot style={{ margin: '10px 0' }}>
-                            {comparing && <p role="status">선택한 자료가 공고 요건을 얼마나 충족하는지 확인하고 있어요.</p>}
-                            {comparisonError && <p role="alert" style={{ color: 'var(--red)' }}>{comparisonError}</p>}
-                        </MessageSlot>
-                        {comparison && (
-                            <MaterialComparisonResults
-                                comparison={comparison}
-                                onApply={applied || closed ? null : startApply}
-                            />
-                        )}
-                    </>
-                )}
-            </div>
-
-            <div className="split">
-                <div className="col">
-                    <div className="card">
-                        <CardHead title="공고 원문" />
-                        {posting.hasOriginalFile ? (
-                            <PostingOriginalFile postingId={id} fileName={posting.originalFileName} />
-                        ) : (
-                            <div className="quote" style={{ lineHeight: 1.9, whiteSpace: 'pre-wrap' }}>
-                                {posting.description || '등록된 공고 본문이 없어요.'}
-                            </div>
-                        )}
+            {view === 'pick' ? (
+                <form className="pd-pick" onSubmit={runComparison}>
+                    <div className="pd-pick-head">
+                        <h2>어떤 자료와 비교할까요?</h2>
+                        <p>자료마다 버전을 하나씩 고를 수 있어요. 추출이 완료된 버전만 선택할 수 있어요.</p>
                     </div>
 
-                    <div className="card">
-                        <CardHead title="공고 요건" />
-                        {requirements.length === 0 && (
-                            <div className="empty">등록된 공고 요건이 없어요.</div>
-                        )}
+                    {/* 매칭 요청이 진행되는 동안 자료 선택을 고정한다. */}
+                    <fieldset disabled={comparing} className="pd-fieldset" aria-label="비교할 자료 버전 선택">
+                        <PostingVersionPicker
+                            documents={documents}
+                            error={documentsError}
+                            documentVersionIds={documentVersionIds}
+                            onSelectionChange={changeSelectedVersions}
+                            onUploaded={reloadDocuments}
+                        />
+                    </fieldset>
 
-                        {GROUPS.map(([kind, label]) => {
-                            const items = requirements.filter(item => item.kind === kind);
-                            if (!items.length) return null;
+                    <div className="pf-dock">
+                        <div className="sum" aria-live="polite">
+                            <b>{documentVersionIds.length ? `${documentVersionIds.length}개 선택` : '고른 자료 없음'}</b>
+                            {chips.length > 0 && <div>{chips.map(chip => `${chip.type} · ${chip.label}`).join('  ·  ')}</div>}
+                        </div>
+                        <button type="button" className="btn ghost" onClick={() => setView(hasResult ? 'result' : 'posting')}>
+                            {hasResult ? '결과로 돌아가기' : '공고로 돌아가기'}
+                        </button>
+                        <button type="submit" className="btn go" disabled={comparing || documentVersionIds.length === 0}>
+                            매칭률 계산 →
+                        </button>
+                    </div>
+                </form>
+            ) : hasResult ? (
+                <div className="pd-focus">
+                    <aside className="pd-side">
+                        <div className="pd-tabs" role="group" aria-label="보기 전환">
+                            <button type="button" aria-pressed={view === 'result'} onClick={() => setView('result')}>
+                                매칭 결과
+                            </button>
+                            <button type="button" aria-pressed={view === 'posting'} onClick={() => setView('posting')}>
+                                공고 원문 · 요건
+                            </button>
+                        </div>
 
-                            return (
-                                <div key={kind} style={{ marginBottom: 10 }}>
-                                    <div className="small muted" style={{ margin: '8px 0 2px' }}>
-                                        {label} · {items.length}
-                                    </div>
-                                    {items.map(item => (
-                                        <div key={item.id} className="list-row">
-                                            {item.content}
-                                        </div>
+                        <div className="pd-side-block">
+                            <div className="pd-side-title">비교한 자료</div>
+                            {chips.length ? (
+                                <ul className="pd-side-list">
+                                    {chips.map(chip => (
+                                        <li key={chip.id}><i>{chip.type}</i><span>{chip.label}</span></li>
                                     ))}
-                                </div>
-                            );
-                        })}
+                                </ul>
+                            ) : (
+                                <p className="pd-side-none">-</p>
+                            )}
+                            <button type="button" className="btn pf-btn block" onClick={() => setView('pick')}>
+                                자료 다시 고르기
+                            </button>
+                        </div>
+                    </aside>
+
+                    <div className="pd-main">
+                        {view === 'result' ? (
+                            <MaterialComparisonResults
+                                orgName={orgName}
+                                comparison={comparison}
+                                comparing={comparing}
+                                error={comparisonError}
+                                chips={chips}
+                                feedbackPath={feedbackPath}
+                            />
+                        ) : (
+                            <PostingBody id={id} posting={posting} stacked />
+                        )}
                     </div>
                 </div>
-
-                {posting.keywords && (
-                    <div className="col">
-                        <div className="card">
-                            <CardHead title="핵심 키워드" />
-                            <div className="small">{posting.keywords}</div>
-                        </div>
-                    </div>
-                )}
-            </div>
+            ) : (
+                <PostingBody id={id} posting={posting} />
+            )}
         </>
     );
 }
 
-function MaterialComparisonResults({ comparison, onApply }) {
+// 신고처럼 자주 쓰지 않는 동작을 모아 두는 더보기(⋯) 메뉴
+function MoreMenu({ postingId }) {
+    const [open, setOpen] = useState(false);
+    const menuRef = useRef(null);
+
+    useEffect(() => {
+        if (!open) return;
+
+        // 메뉴 밖을 누르거나 Esc를 누르면 닫는다 (신고 창은 메뉴 안에 있으므로 창을 눌러도 닫히지 않는다)
+        const closeOutside = event => {
+            if (!menuRef.current?.contains(event.target)) setOpen(false);
+        };
+        const closeOnEscape = event => {
+            if (event.key === 'Escape') setOpen(false);
+        };
+        document.addEventListener('mousedown', closeOutside);
+        document.addEventListener('keydown', closeOnEscape);
+
+        return () => {
+            document.removeEventListener('mousedown', closeOutside);
+            document.removeEventListener('keydown', closeOnEscape);
+        };
+    }, [open]);
+
+    return (
+        <div className="pd-more" ref={menuRef}>
+            <button
+                type="button"
+                className="btn pd-icon"
+                aria-label="더보기"
+                aria-haspopup="true"
+                aria-expanded={open}
+                onClick={() => setOpen(value => !value)}
+            >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" />
+                </svg>
+            </button>
+            {open && (
+                <div className="pd-more-pop">
+                    <ReportButton targetType="POSTING" targetId={postingId} label="공고 신고" />
+                </div>
+            )}
+        </div>
+    );
+}
+
+// 공고 원문 · 요건 · 핵심 키워드. stacked면 결과 화면 오른쪽 본문에 한 줄로 쌓는다.
+function PostingBody({ id, posting, stacked = false }) {
+    const requirements = posting.requirements ?? [];
+
+    const original = (
+        <div className="card">
+            <CardHead title="공고 원문" />
+            {posting.hasOriginalFile ? (
+                <PostingOriginalFile postingId={id} fileName={posting.originalFileName} />
+            ) : (
+                <div className="quote" style={{ lineHeight: 1.9, whiteSpace: 'pre-wrap' }}>
+                    {posting.description || '등록된 공고 본문이 없어요.'}
+                </div>
+            )}
+        </div>
+    );
+
+    const requirementCard = (
+        <div className="card">
+            <CardHead title="공고 요건" />
+            {requirements.length === 0 && (
+                <div className="empty">등록된 공고 요건이 없어요.</div>
+            )}
+
+            {GROUPS.map(([kind, label]) => {
+                const items = requirements.filter(item => item.kind === kind);
+                if (!items.length) return null;
+
+                return (
+                    <div key={kind} style={{ marginBottom: 10 }}>
+                        <div className="small muted" style={{ margin: '8px 0 2px' }}>
+                            {label} · {items.length}
+                        </div>
+                        {items.map(item => (
+                            <div key={item.id} className="list-row">
+                                {item.content}
+                            </div>
+                        ))}
+                    </div>
+                );
+            })}
+        </div>
+    );
+
+    const keywords = (
+        <div className="card">
+            <CardHead title="핵심 키워드" />
+            <div className="small">{posting.keywords || '-'}</div>
+        </div>
+    );
+
+    if (stacked) {
+        return <div>{original}{requirementCard}{keywords}</div>;
+    }
+
+    return (
+        <div className="split">
+            <div className="col">
+                {original}
+                {requirementCard}
+            </div>
+            <div className="col">{keywords}</div>
+        </div>
+    );
+}
+
+// 시안 P09 근거 확인: 요약(고른 자료 · 매칭률) → 미충족 → 충족(접힘)
+function MaterialComparisonResults({ orgName, comparison, comparing, error, chips, feedbackPath }) {
+    if (comparing) {
+        return (
+            <div className="pf-wait" role="status" aria-live="polite">
+                <span className="pf-pulse" aria-hidden="true"><i /><i /><i /></span>
+                <b>선택한 자료가 공고 요건을 얼마나 충족하는지 확인하고 있어요</b>
+            </div>
+        );
+    }
+
+    if (error) {
+        return <div className="pf-card" role="alert" style={{ color: 'var(--red)' }}>{error}</div>;
+    }
+
     // 근거에 연결된 자료 이름과 버전 번호를 찾는다.
     const versions = new Map(
         comparison.selectedVersions.map(version => [version.versionId, version]),
     );
+    const sourceOf = versionId => {
+        const version = versions.get(versionId);
+        return version ? versionLabel(version.title, version.versionNo) : '-';
+    };
 
     return (
-        <section className="card" style={{ marginTop: 16 }}>
-            <CardHead title="공고 매칭 결과" sub={`공고 v${comparison.postingVersion} 기준`} />
-            <div className="row" style={{ gap: 12, marginBottom: 16 }}>
-                <Rate value={comparison.matchRate} />
-                <span>충족 {comparison.matchedCount}개 / 평가 {comparison.evaluatedCount}개</span>
-                <span className="spacer" />
-                {onApply && (
-                    <button type="button" className="btn primary" onClick={onApply}>이 결과로 지원하기</button>
-                )}
+        <section className="pd-result" aria-labelledby="pd-result-title">
+            <div className="pd-summary">
+                <div className="pd-summary-info">
+                    <span className="small muted">
+                        {orgName} · 공고 {comparison.postingVersion != null ? `v${comparison.postingVersion}` : '-'} 기준
+                    </span>
+                    <h2 id="pd-result-title">공고 매칭 결과</h2>
+                    <div className="pf-picked" aria-label="고른 자료">
+                        {chips.length
+                            ? chips.map(chip => <span key={chip.id}><i>{chip.type}</i>{chip.label}</span>)
+                            : <span>-</span>}
+                    </div>
+                </div>
+                <VerdictSummary
+                    results={comparison.results}
+                    rate={comparison.matchRate}
+                    matched={comparison.matchedCount}
+                    evaluated={comparison.evaluatedCount}
+                />
             </div>
 
-            {comparison.results.map(result => {
-                const version = versions.get(result.versionId);
-
-                return (
-                    <section key={result.requirementId} style={{ marginBottom: 16 }}>
-                        <h3 className="row" style={{ gap: 8 }}>
-                            <KindBadge kind={result.kind} />
-                            <span>{result.content}</span>
-                            <VerdictBadge v={result.verdict} />
-                        </h3>
-
-                        {result.quote ? (
-                            <div className="quote">
-                                {version && (
-                                    <div className="small muted">
-                                        {version.title} · v{version.versionNo}
-                                        {version.fileName && ' · ' + version.fileName}
-                                    </div>
-                                )}
-                                <div style={{ whiteSpace: 'pre-wrap' }}>{result.quote}</div>
-                            </div>
-                        ) : (
-                            <p className="small muted">선택한 자료에서 확인된 근거가 없어요.</p>
-                        )}
-                    </section>
-                );
-            })}
+            <EvidenceList
+                results={comparison.results}
+                sourceOf={sourceOf}
+                actions={(
+                    <>
+                        <Link to={feedbackPath} className="btn primary pf-btn">이력서 첨삭으로 보완하기</Link>
+                        <Link to="/p/documents" className="btn pf-btn">자료 추가</Link>
+                    </>
+                )}
+            />
         </section>
     );
 }

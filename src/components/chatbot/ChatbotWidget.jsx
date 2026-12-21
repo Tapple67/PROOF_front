@@ -51,13 +51,15 @@ const TEXT = {
         eyebrow: 'PROOF HELP · 기업',
         sub: '공고 등록과 지원자 확인을 도와드려요',
         greeting: name => `안녕하세요, ${name}님! 공고 등록·지원자 확인 방법을 안내해 드려요.`,
-        teaser: '공고 등록이 궁금하면 물어보세요!',
+        teaser: '공고 등록이나 지원자 확인이 궁금하면 물어보세요!',
         suggestions: ['공고는 어떻게 등록해요?', '매칭률은 어떻게 계산돼요?', '기업 승인은 어떻게 돼요?'],
     },
 };
 
 const MAX_HISTORY = 10;
 const TEASER_DELAY = 2500;
+const TEASER_SHOW = 6000; // 말풍선이 화면을 오래 가리지 않게 잠시 뒤 스스로 닫는다
+const TEASER_SEEN_KEY = 'proof.chatbot.teaserSeen';
 const SLOW_AFTER = 8000; // 이 시간이 지나도 답이 없으면 안내 문구를 바꾼다
 
 function displayName(role) {
@@ -115,12 +117,22 @@ export default function ChatbotWidget({ role }) {
         return () => clearTimeout(timer);
     }, [loading]);
 
-    // 사이트를 열거나 새로고침하면 잠시 뒤 전신 + 말풍선을 띄운다
-    // (레이아웃에 붙어 있어서 메뉴를 옮겨 다닐 때는 다시 뜨지 않음)
+    // 사이트를 열면 잠시 뒤 전신 + 말풍선을 띄운다 (레이아웃에 붙어 있어 메뉴를 옮겨도 다시 뜨지 않음)
+    // 말풍선은 브라우저 탭마다 한 번만 띄운다
     useEffect(() => {
-        const timer = setTimeout(() => setTeaser(true), TEASER_DELAY);
+        if (sessionStorage.getItem(TEASER_SEEN_KEY)) return undefined;
+        const timer = setTimeout(() => {
+            sessionStorage.setItem(TEASER_SEEN_KEY, '1');
+            setTeaser(true);
+        }, TEASER_DELAY);
         return () => clearTimeout(timer);
     }, []);
+
+    useEffect(() => {
+        if (!teaser) return undefined;
+        const timer = setTimeout(() => setTeaser(false), TEASER_SHOW);
+        return () => clearTimeout(timer);
+    }, [teaser]);
 
     function hideTeaser() {
         setTeaser(false);

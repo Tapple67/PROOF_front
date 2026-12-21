@@ -1,0 +1,71 @@
+/* 공고 목록 (/p/postings) — 검색과 조건을 한 덩어리로 묶고, 조건은 칩으로 녹아들게 한다 */
+.pl-filter { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 14px; }
+.pl-search { display: flex; gap: 8px; }
+.pl-search-box { flex: 1; min-width: 0; min-height: 48px; display: flex; align-items: center; gap: 10px; padding: 0 16px; background: #f5f8fb; border: 1px solid transparent; border-radius: 10px; color: #5f6c79; cursor: text; transition: background-color .15s, border-color .15s, box-shadow .15s; }
+.pl-search-box:hover { background: #eef3f8; }
+.pl-search-box:focus-within { background: #fff; border-color: #0873b0; box-shadow: 0 0 0 3px rgba(8, 115, 176, .12); }
+.pl-search-box input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font-size: 14px; color: var(--ink); }
+.pl-search-box input::placeholder { color: var(--ink-3); }
+.pl-search .btn { min-height: 48px; white-space: nowrap; padding: 0 24px; border-radius: 10px; }
+
+.pl-pills { position: relative; display: flex; flex-wrap: wrap; gap: 8px; }
+.pl-pill-box { position: relative; }
+.pl-pill { min-height: 44px; padding: 0 16px 0 18px; display: inline-flex; align-items: center; gap: 8px; border: 1px solid #e2e8ef; border-radius: 999px; background: #fff; color: var(--ink); font-size: 14px; font-weight: 500; transition: background-color .15s, border-color .15s, color .15s; }
+.pl-pill svg { color: #5f6c79; transition: transform .15s; }
+.pl-pill:hover { border-color: #b9dcf3; }
+.pl-pill.on { background: var(--blue-weak); border-color: #b9dcf3; color: #0873b0; font-weight: 700; }
+.pl-pill[aria-expanded="true"] { border-color: var(--navy); }
+.pl-pill[aria-expanded="true"] svg { transform: rotate(180deg); }
+
+.pl-panel { position: absolute; z-index: 20; top: calc(100% + 8px); left: 0; width: 420px; background: #fff; border: 1px solid var(--navy); border-radius: 12px; box-shadow: 0 12px 32px rgba(15, 58, 92, .14); overflow: hidden; }
+.pl-panel-body { padding: 24px; }
+.pl-panel-body p { margin: 16px 0 0; font-size: 13px; color: #5f6c79; }
+.pl-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.pl-tile { min-height: 46px; padding: 0 8px; border: 1px solid #e2e8ef; border-radius: 8px; background: #fff; color: var(--ink); font-size: 14px; transition: background-color .15s, border-color .15s, color .15s; }
+.pl-tile:hover { border-color: #0873b0; }
+.pl-tile[aria-pressed="true"] { background: var(--blue-weak); border-color: #0873b0; color: #0873b0; font-weight: 700; }
+.pl-panel-foot { display: flex; align-items: center; justify-content: flex-end; gap: 16px; padding: 14px 24px; background: var(--bg); border-top: 1px solid var(--line); }
+.pl-reset { min-height: 44px; padding: 0 8px; display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; color: #5f6c79; font-size: 14px; }
+.pl-reset:hover { color: var(--navy); }
+@media (max-width: 680px) {
+  .pl-pill-box { position: static; }
+  .pl-panel { width: 100%; }
+}
+
+.pl-bar { display: flex; align-items: center; gap: 12px; margin: 20px 0 12px; }
+.pl-count { font-size: 13px; color: #5f6c79; }
+.pl-count b { color: var(--navy); }
+.pl-sort { display: inline-flex; gap: 2px; background: #f2f5f8; padding: 3px; border-radius: 8px; }
+.pl-sort button { min-height: 30px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: #4f5c69; font-size: 12px; font-weight: 500; }
+.pl-sort button[aria-pressed="true"] { background: #fff; color: var(--navy); font-weight: 700; box-shadow: 0 1px 2px rgba(15, 58, 92, .12); }
+
+/* 공고 카드 — 왼쪽 마감 티켓 + 오른쪽 한 줄 정보 */
+.pl-list > .empty { background: #fff; border: 1px solid var(--line); border-radius: 14px; }
+.pl-post { display: grid; grid-template-columns: 128px minmax(0, 1fr) auto; background: #fff; border: 1px solid var(--line); border-radius: 14px; margin-bottom: 12px; overflow: hidden; transition: border-color .15s, box-shadow .15s; }
+.pl-post:hover { border-color: #b9dcf3; box-shadow: 0 4px 16px rgba(15, 58, 92, .06); }
+.pl-stub { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 18px 8px; background: var(--navy); color: #fff; text-align: center; }
+.pl-stub::after { content: ""; position: absolute; top: 10px; bottom: 10px; right: -1px; border-right: 2px dashed var(--bg); }
+.pl-stub.soon { background: var(--red); }
+.pl-stub.none { background: #eef2f6; color: #5f6c79; }
+.pl-stub b { font-size: 28px; font-weight: 800; line-height: 1.15; letter-spacing: -0.5px; }
+.pl-stub span { font-size: 12px; opacity: .85; }
+.pl-main { min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 20px 0 20px 24px; }
+.pl-org { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #5f6c79; }
+.pl-tag { padding: 1px 9px; border-radius: 999px; background: var(--green-weak); color: var(--green); font-size: 12px; font-weight: 700; }
+.pl-title { font-size: 18px; font-weight: 700; line-height: 1.4; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-title:hover { color: #0873b0; }
+.pl-meta { display: flex; flex-wrap: wrap; font-size: 13px; color: #5f6c79; }
+.pl-meta span + span::before { content: ""; display: inline-block; width: 1px; height: 11px; margin: 0 10px; background: var(--line); vertical-align: -1px; }
+.pl-side { display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; gap: 8px; padding: 14px 20px 16px 24px; }
+.pl-star { width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: #7d8a97; }
+.pl-star:hover:not(:disabled) { background: #f2f5f8; }
+.pl-star[aria-pressed="true"] { color: #e0a100; }
+.pl-cta { min-height: 36px; display: inline-flex; align-items: center; color: #0873b0; font-size: 14px; font-weight: 700; white-space: nowrap; }
+.pl-cta:hover { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 680px) {
+  .pl-post { grid-template-columns: 88px minmax(0, 1fr); }
+  .pl-stub b { font-size: 20px; }
+  .pl-main { padding: 16px 16px 4px; }
+  .pl-title { white-space: normal; }
+  .pl-side { grid-column: 2; flex-direction: row-reverse; align-items: center; padding: 0 16px 12px; }
+}

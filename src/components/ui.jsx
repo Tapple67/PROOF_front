@@ -13,15 +13,32 @@ export const getRole = () => localStorage.getItem(ROLE_KEY);
 export const setRole = role => localStorage.setItem(ROLE_KEY, role);
 export const HOME_BY_ROLE = { PERSONAL: '/p', COMPANY: '/c', ADMIN: '/a' };
 
-const PERSONAL_NAV = [
-    ['/p/recommend', '공고 추천'],
-    ['/p/postings', '공고 목록'],
-    ['/p/space', '경험 공간'],
-    ['/p/cover-letter', '자소서 첨삭'],
-    ['/p/documents', '내 자료'],
-    ['/p/bookmarks', '관심 공고'],
-    ['/p/applications', '지원 내역'],
+// 개인 화면은 상단에서 '공고 · 마이페이지' 모드를 고르고, 로고 아래 사이드바에서 세부 메뉴를 고른다
+// match: 이 경로들에 있으면 그 모드로 본다 (세부 메뉴에 없는 화면 포함)
+const PERSONAL_MODES = [
+    {
+        key: 'postings',
+        label: '공고',
+        items: [['/p/recommend', '공고 추천', 'spark'], ['/p/postings', '공고 목록', 'list']],
+        match: ['/p/recommend', '/p/postings', '/p/analyses', '/p/compare'],
+    },
+    {
+        key: 'my',
+        label: '마이페이지',
+        items: [
+            ['/p/documents', '내 자료', 'file'],
+            ['/p/space', '경험 공간', 'nodes'],
+            ['/p/cover-letter', '자소서 첨삭', 'pen'],
+            ['/p/bookmarks', '관심 공고', 'bookmark'],
+            ['/p/applications', '지원 내역', 'check'],
+        ],
+        match: ['/p/documents', '/p/space', '/p/cover-letter', '/p/bookmarks', '/p/applications'],
+    },
 ];
+
+// 홈처럼 어느 모드에도 속하지 않는 화면은 '공고' 모드로 보여 준다
+const personalModeOf = pathname =>
+    PERSONAL_MODES.find(mode => mode.match.some(path => pathname.startsWith(path))) ?? PERSONAL_MODES[0];
 
 const COMPANY_NAV = [
     ['/c', '채용 홈'],
@@ -46,6 +63,12 @@ const ADMIN_ICON = {
     logout: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10',
     alert: 'M12 3l10 18H2zM12 10v5M12 18h.01',
     bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0',
+    spark: 'M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z',
+    list: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
+    nodes: 'M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M5 4.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4M19 4.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4M12 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4M6.6 7.6l3.6 3M17.4 7.6l-3.6 3M12 14.5V18',
+    pen: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
+    bookmark: 'M6 3h12v18l-6-4-6 4z',
+    check: 'M9 4h6v3H9zM7 5H5v16h14V5h-2M9 14l2 2 4-4',
 };
 
 function AdminIcon({ name }) {
@@ -103,19 +126,22 @@ function SignOutButton() {
 }
 
 // 개인 · 기업 화면이 함께 쓰는 둥근 상단 메뉴 (로고 · 메뉴 · 계정 세 덩어리)
-function RoundHeader({ home, tag, menuLabel, nav, account }) {
+// center를 주면 가운데 메뉴 대신 그것을 보여 준다 (개인 화면의 모드 전환)
+function RoundHeader({ home, tag, menuLabel, nav, center, account }) {
     return (
         <header className="personal-header">
-            <div className="personal-header-inner">
+            <div className={'personal-header-inner' + (center ? ' has-mode' : '')}>
                 <NavLink className="personal-brand" to={home} aria-label="PROOF 홈">
                     <Logo tag={tag} />
                 </NavLink>
 
-                <nav className="personal-navigation" aria-label={menuLabel}>
-                    {nav.map(([to, label, end]) => (
-                        <NavLink key={to} to={to} end={end}>{label}</NavLink>
-                    ))}
-                </nav>
+                {center ?? (
+                    <nav className="personal-navigation" aria-label={menuLabel}>
+                        {nav.map(([to, label, end]) => (
+                            <NavLink key={to} to={to} end={end}>{label}</NavLink>
+                        ))}
+                    </nav>
+                )}
 
                 <div className="personal-account">
                     {account}
@@ -126,15 +152,57 @@ function RoundHeader({ home, tag, menuLabel, nav, account }) {
     );
 }
 
+// 상단 모드 전환 — 누르면 둥근 배경이 옆으로 미끄러지고 그 모드의 첫 화면으로 간다
+function ModeSwitch({ mode }) {
+    const navigate = useNavigate();
+
+    return (
+        <div className="mode-switch" role="group" aria-label="메뉴 모드" data-mode={mode.key}>
+            <span className="mode-thumb" aria-hidden="true" />
+            {PERSONAL_MODES.map(item => (
+                <button
+                    key={item.key}
+                    type="button"
+                    aria-pressed={item.key === mode.key}
+                    onClick={() => {
+                        if (item.key !== mode.key) navigate(item.items[0][0]);
+                    }}
+                >
+                    {item.label}
+                </button>
+            ))}
+        </div>
+    );
+}
+
+// 로고 아래 사이드바 — 모드가 바뀌면 그 방향에서 세부 메뉴가 밀려 들어온다
+function SideMenu({ mode }) {
+    return (
+        <aside className="personal-side">
+            <nav aria-label={`${mode.label} 메뉴`}>
+                <div className="side-title">{mode.label}</div>
+                <div className="side-list" key={mode.key} data-from={mode.key === 'my' ? 'right' : 'left'}>
+                    {mode.items.map(([to, label, icon]) => (
+                        <NavLink key={to} to={to}>
+                            <AdminIcon name={icon} />
+                            <span>{label}</span>
+                        </NavLink>
+                    ))}
+                </div>
+            </nav>
+        </aside>
+    );
+}
+
 export function PersonalLayout() {
     const memberName = loginName('회원');
+    const mode = personalModeOf(useLocation().pathname);
 
     return (
         <div className="shell personal-shell">
             <RoundHeader
                 home="/p"
-                menuLabel="개인 회원 메뉴"
-                nav={[['/p', '홈', true], ...PERSONAL_NAV]}
+                center={<ModeSwitch mode={mode} />}
                 account={(
                     <>
                         <span className="avatar" aria-hidden="true">{memberName.charAt(0)}</span>
@@ -143,9 +211,12 @@ export function PersonalLayout() {
                 )}
             />
 
-            <main className="main">
-                <div className="container"><Outlet /></div>
-            </main>
+            <div className="personal-body">
+                <SideMenu mode={mode} />
+                <main className="main">
+                    <div className="container"><Outlet /></div>
+                </main>
+            </div>
             <Footer />
             <ChatbotWidget role="PERSONAL" />
         </div>
@@ -220,7 +291,7 @@ function ApprovalBanner() {
 
 export function CompanyLayout() {
     return (
-        <div className="shell personal-shell">
+        <div className="shell personal-shell company-shell">
             <RoundHeader
                 home="/c"
                 tag="기업"

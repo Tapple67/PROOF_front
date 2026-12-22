@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { KIND, VERDICT, getMe, kindClass, logout, rateClass } from '../api/api';
 import { ROLE_KEY, getAccessToken, getLoginUser, setLoginUser } from '../api/http';
 import logoNavy from '../assets/logo.svg';
@@ -49,6 +49,7 @@ const COMPANY_NAV = [
 const ADMIN_NAV = [
     ['운영', [['/a', '대시보드', 'grid'], ['/a/applications', '지원 내역 · 제출본', 'file']]],
     ['관리', [['/a/companies', '기업 가입 승인', 'building'], ['/a/reports', '신고 처리', 'flag']]],
+    ['회원 관리', [['/a/churn', '이탈 위험 회원', 'alert'], ['/a/push', '푸시 보내기', 'bell']]],
     ['시스템', [['/a/queue', '분석 큐 · 재시도', 'refresh']]],
 ];
 
@@ -66,6 +67,8 @@ const ADMIN_ICON = {
     pen: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
     bookmark: 'M6 3h12v18l-6-4-6 4z',
     check: 'M9 4h6v3H9zM7 5H5v16h14V5h-2M9 14l2 2 4-4',
+    alert: 'M12 3l10 18H2zM12 10v5M12 18h.01',
+    bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0',
 };
 
 function AdminIcon({ name }) {
@@ -92,6 +95,7 @@ function Footer() {
                 <Logo />
                 <div>프루프 · 채용공고 추천과 자기소개서 첨삭</div>
                 <div>정규 프로젝트 2 · 짱짱2조</div>
+                <div><Link to="/terms">이용약관</Link> · <Link to="/privacy">개인정보 처리방침</Link></div>
             </div>
         </footer>
     );

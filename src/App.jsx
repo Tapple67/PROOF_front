@@ -6,7 +6,8 @@ import {
     AdminLayout, CompanyLayout, HOME_BY_ROLE, PageHead, PersonalLayout, getRole,
 } from './components/ui';
 import { Login, Signup } from './pages/Auth';
-import { Companies, Dashboard, Reports } from './pages/admin/Admin';
+import { Privacy, Terms } from './pages/Policy';
+import { ChurnRisks, Companies, Dashboard, PushSend, Reports } from './pages/admin/Admin';
 import { CompanyHome, CompanySignup, PostingNew, Applicants, Submission } from './pages/company/Company';
 import { Applications } from './pages/personal/Apply';
 import Bookmarks from './pages/personal/Bookmarks';
@@ -75,6 +76,8 @@ export default function App() {
                 <Route path={SOCIAL_CALLBACK_PATH} element={<SocialCallback />} />
                 <Route path="/signup" element={<Signup />} />
                 <Route path="/c/signup" element={<CompanySignup />} />
+                <Route path="/terms" element={<Terms />} />
+                <Route path="/privacy" element={<Privacy />} />
 
                 <Route path="/p" element={<Guard role="PERSONAL"><PersonalLayout /></Guard>}>
                     <Route index element={<Home />} />
@@ -105,6 +108,8 @@ export default function App() {
                     <Route index element={<Dashboard />} />
                     <Route path="companies" element={<Companies />} />
                     <Route path="reports" element={<Reports />} />
+                    <Route path="churn" element={<ChurnRisks />} />
+                    <Route path="push" element={<PushSend />} />
                     <Route path="applications" element={<PendingScreen title="지원 내역 · 제출본" />} />
                     <Route path="queue" element={<PendingScreen title="분석 큐" />} />
                 </Route>

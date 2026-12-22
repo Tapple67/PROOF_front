@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import { getApplicationDetail, getPostingApplications, rateClass, readRegCert, setApplicationStatus, signUpCompany, verifyBusiness } from '../../api/api';
 import { closePosting, createPosting, deletePosting, extractPosting, getCompanyPosting, getCompanyPostings, updatePosting } from '../../api/postingApi';
 import { EvidenceList } from '../../components/Evidence';
+import PolicyAgreement from '../../components/PolicyAgreement';
 import PostingOriginalFile from '../../components/PostingOriginalFile';
 import { Logo, MessageSlot, PageHead, Rate, loginCompanyName, useToast } from '../../components/ui';
 import './company.css';
@@ -222,6 +223,7 @@ export function CompanySignup() {
     const [error, setError] = useState(null);
     const [sending, setSending] = useState(false);
     const [done, setDone] = useState(null);
+    const [agreed, setAgreed] = useState(false);
     // 국세청 확인: null(아직) · 'checking' · VALID · INVALID · UNAVAILABLE
     const [verify, setVerify] = useState(null);
     // 등록증 읽기: null(아직) · 'reading' · 'filled' · 'empty' · 'invalid'(올릴 수 없는 파일)
@@ -434,8 +436,9 @@ export function CompanySignup() {
                         <MessageSlot lines={2} style={{ marginBottom: 8 }}>
                             {error && <p role="alert" style={{ color: 'var(--red)' }}>{error.message}</p>}
                         </MessageSlot>
-                        <button className="btn primary block" disabled={sending || !canSubmit}>
-                            {sending ? '보내는 중…' : canSubmit ? '인증 요청' : '사업자 확인 후 가입할 수 있어요'}
+                        <PolicyAgreement onChange={setAgreed} />
+                        <button className="btn primary block" disabled={sending || !canSubmit || !agreed}>
+                            {sending ? '보내는 중…' : !canSubmit ? '사업자 확인 후 가입할 수 있어요' : agreed ? '인증 요청' : '필수 항목에 모두 동의해 주세요'}
                         </button>
                     </form>
                 )}

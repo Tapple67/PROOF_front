@@ -9,6 +9,13 @@ const SOCIAL_ERROR = {
     SOCIAL_EMAIL_REQUIRED: '확인된 이메일이 없어 가입할 수 없어요. 이메일 제공에 동의했는지 확인해 주세요.',
     SOCIAL_LOGIN_FAILED: '소셜 로그인에 실패했어요. 다시 시도해 주세요.',
 };
+// 시연용 계정 — 누구나 볼 수 있으니 시연이 끝나면 지운다
+const DEMO_PASSWORD = 'proof1234!';
+const DEMO_ACCOUNTS = [
+    { label: '개인 회원', email: 'user0001@example.com' },
+    { label: '기업 담당자', email: 'hr0001@company.example.com' },
+    { label: '관리자', email: 'admin@proof.example.com' },
+];
 function GoogleLogo() {
     return (<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
       <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
@@ -49,6 +56,11 @@ export function Login() {
             setSending(false);
         }
     };
+    const fillDemo = (demoEmail) => {
+        setEmail(demoEmail);
+        setPw(DEMO_PASSWORD);
+        setError(null);
+    };
     const fieldError = (k) => error?.details?.find(d => d.field === k)?.reason;
     const message = error ? error.message : SOCIAL_ERROR[params.get('error')];
     if (pendingCompany) {
@@ -63,8 +75,8 @@ export function Login() {
           <button className="btn block" style={{ marginTop: 8 }} onClick={async () => { await logout(); setPendingCompany(null); }}>로그아웃</button>
         </div></div>);
     }
-    return (<div className="role-page"><form className="card" style={{ width: 420, padding: 36 }} onSubmit={submit} noValidate>
-      <div style={{ textAlign: 'center', marginBottom: 24 }}><Logo /><p className="muted small">내 경험으로 공고를 준비해요</p></div>
+    return (<div className="role-page"><form className="card" style={{ width: 420, padding: '18px 36px' }} onSubmit={submit} noValidate>
+      <div style={{ textAlign: 'center', marginBottom: 16 }}><Logo /><p className="muted small">내 경험으로 공고를 준비해요</p></div>
       <div className="field"><label>이메일</label><input className="input" type="email" name="email" value={email} onChange={e => setEmail(e.target.value)}/>
         {fieldError('email') && <p className="field-error" title={fieldError('email')}>{fieldError('email')}</p>}</div>
       <div className="field"><label>비밀번호</label><input className="input" type="password" name="password" value={pw} onChange={e => setPw(e.target.value)}/>
@@ -82,6 +94,14 @@ export function Login() {
       <div className="row small" style={{ marginTop: 14, justifyContent: 'center' }}>
         <Link to="/signup" className="muted">회원가입</Link><span className="muted">·</span><Link to="/c/signup" className="muted">기업 회원가입</Link>
       </div>
+      <section aria-label="시연용 계정" style={{ marginTop: 14, padding: '10px 12px', borderRadius: 8, background: 'var(--bg)', border: '1px solid var(--line)' }}>
+        <div className="small" style={{ display: 'flex', justifyContent: 'space-between' }}><b>시연용 계정 (누르면 채워져요)</b><span>비밀번호 {DEMO_PASSWORD}</span></div>
+        {DEMO_ACCOUNTS.map(({ label, email: demoEmail }) => (
+          <button key={demoEmail} type="button" className="btn block small" style={{ marginTop: 4, padding: '5px 10px', display: 'flex', justifyContent: 'space-between' }} onClick={() => fillDemo(demoEmail)}>
+            {label}<span style={{ fontWeight: 400 }}>{demoEmail}</span>
+          </button>
+        ))}
+      </section>
     </form></div>);
 }
 // 개인 회원가입 — 이메일 인증번호를 확인한 뒤에만 가입 버튼이 켜진다. 성공하면 로그인 화면으로

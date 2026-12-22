@@ -9,6 +9,7 @@ import { Login, Signup } from './pages/Auth';
 import { Privacy, Terms } from './pages/Policy';
 import { ChurnRisks, Companies, Dashboard, PushSend, Reports } from './pages/admin/Admin';
 import { CompanyHome, CompanySignup, PostingNew, Applicants, Submission } from './pages/company/Company';
+import Landing from './pages/landing/Landing';
 import { Applications } from './pages/personal/Apply';
 import Bookmarks from './pages/personal/Bookmarks';
 import CoverLetter from './pages/personal/CoverLetter';
@@ -31,9 +32,10 @@ function Guard({ role, children }) {
         : <Navigate to={HOME_BY_ROLE[loginRole] || '/login'} replace />;
 }
 
+// 로그인한 사람은 자기 홈으로, 아니면 첫 화면을 보여 준다
 function Start() {
     const home = getAccessToken() && HOME_BY_ROLE[getRole()];
-    return <Navigate to={home || '/login'} replace />;
+    return home ? <Navigate to={home} replace /> : <Landing />;
 }
 
 // 소셜 로그인에서 돌아온 화면 — 여기 오기 전에 restoreSession이 쿠키로 로그인을 끝내 둔다

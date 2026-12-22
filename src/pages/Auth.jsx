@@ -77,7 +77,7 @@ export function Login() {
       <a className="btn block" href={GITHUB_LOGIN_URL} style={{ marginTop: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}><GithubLogo />GitHub로 로그인</a>
       {/* 소셜 계정은 처음 로그인할 때 바로 가입되므로 버튼 아래에서 약관을 안내한다 */}
       <p className="muted small" style={{ margin: '10px 0 0', textAlign: 'center', wordBreak: 'keep-all' }}>
-        Google · GitHub로 처음 로그인하면 회원으로 가입돼요. 계속하면 <Link to="/terms" target="_blank" rel="noopener" style={{ textDecoration: 'underline' }}>이용약관</Link>과 <Link to="/privacy" target="_blank" rel="noopener" style={{ textDecoration: 'underline' }}>개인정보 수집 · 이용</Link>에 동의하고, 만 14세 이상임을 확인하는 것으로 봐요.
+        Google · GitHub로 처음 로그인하면 회원으로 가입돼요. 계속하면 <Link to="/terms" target="_blank" rel="noopener" style={{ textDecoration: 'underline' }}>이용약관</Link>과 <Link to="/privacy" target="_blank" rel="noopener" style={{ textDecoration: 'underline' }}>개인정보 수집 · 이용</Link>에 동의하고, 만 18세 이상임을 확인하는 것으로 봐요.
       </p>
       <div className="row small" style={{ marginTop: 14, justifyContent: 'center' }}>
         <Link to="/signup" className="muted">회원가입</Link><span className="muted">·</span><Link to="/c/signup" className="muted">기업 회원가입</Link>

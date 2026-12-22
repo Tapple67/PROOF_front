@@ -5,17 +5,17 @@ import './policy.css';
 
 // 팀이 아직 정하지 않은 값 — null이면 화면에 '확정 전'으로 나온다. 정해지면 여기에 글자로 넣는다
 const VALUES = {
-    termsEffectiveDate: null, // 이용약관 시행일
-    privacyEffectiveDate: null, // 개인정보 처리방침 시행일
-    teamEmail: null, // 문의 · 개인정보 요청을 받을 팀 이메일
-    privacyOfficer: null, // 개인정보 보호책임자 이름
-    applicationRetention: null, // 지원에 쓴 자료와 제출본 보관 기간
-    deleteDeadline: null, // 프로젝트가 끝난 뒤 개인정보를 지우는 기한 (예: 종료일로부터 ○일)
-    geminiLocation: null, // Gemini API가 정보를 처리하는 나라
-    firebaseLocation: null, // Firebase가 정보를 처리하는 나라
-    mailService: null, // 인증 메일을 보내는 서비스 이름
-    mailLocation: null, // 메일 서비스가 정보를 처리하는 나라
-    geminiDataUse: null, // Gemini의 보관 기간과 학습 이용 여부
+    termsEffectiveDate: '2026-12-22', // 이용약관 시행일
+    privacyEffectiveDate: '2026-12-22', // 개인정보 처리방침 시행일
+    teamEmail: 'officialproofcompany@gmail.com', // 문의 · 개인정보 요청을 받을 팀 이메일
+    privacyOfficer: '최윤성', // 개인정보 보호책임자 이름
+    applicationRetention: '제출한 날부터 90일', // 지원에 쓴 자료와 제출본 보관 기간
+    deleteDeadline: '종료일로부터 90일', // 프로젝트가 끝난 뒤 개인정보를 지우는 기한 (예: 종료일로부터 ○일)
+    geminiLocation: 'Google 또는 대리인의 시설이 있는 국가(미국 등)', // Gemini API가 정보를 처리하는 나라
+    firebaseLocation: 'Google 또는 대리인의 시설이 있는 국가(미국 등)', // Firebase가 정보를 처리하는 나라
+    mailService: 'Google (Gmail)', // 인증 메일을 보내는 서비스 이름
+    mailLocation: 'Google 또는 대리인의 시설이 있는 국가(미국 등)', // 메일 서비스가 정보를 처리하는 나라
+    geminiDataUse: 'Gemini API는 무료로 이용하고 있어, Google이 보낸 내용과 답변을 제품과 AI 기술 개선에 사용할 수 있고 사람이 검토할 수도 있습니다. 악용을 확인하기 위해 55일 동안 보관합니다. 올리는 자료와 챗봇 대화에서 이름, 연락처, 주소처럼 본인을 알아볼 수 있는 정보는 지워 주세요.', // Gemini의 보관 기간과 학습 이용 여부
 };
 
 // 정해진 값은 그대로, 아직이면 '확정 전' 표시. label은 문장 안에서 무엇이 확정 전인지 알려 줄 때 쓴다
@@ -255,8 +255,8 @@ export function Privacy() {
                 </ul>
             </Section>
 
-            <Section title="9. 만 14세 미만">
-                <p>만 14세 미만은 가입할 수 없습니다.</p>
+            <Section title="9. 만 18세 미만">
+                <p>만 18세 미만은 가입할 수 없습니다.</p>
             </Section>
 
             <Section title="10. 개인정보 보호책임자와 문의">

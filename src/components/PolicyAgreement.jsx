@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
 const ITEMS = [
-    { key: 'age', text: '만 14세 이상이에요.' },
+    { key: 'age', text: '만 18세 이상이에요.' },
     { key: 'terms', text: '이용약관에 동의해요.', to: '/terms' },
     { key: 'privacy', text: '개인정보 수집 · 이용에 동의해요.', to: '/privacy' },
 ];

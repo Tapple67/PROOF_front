@@ -419,3 +419,41 @@
 .cb-head-text b { font-size: 19px; letter-spacing: 0.5px; }
 .cb-teaser-body b { font-size: 13px; letter-spacing: 1px; }
 .cb-fab { font-size: 16px; }
+
+/* 전신 너구리는 항상 같은 자리, 말풍선은 너구리 왼쪽에 떠서 너구리가 밀리지 않게 */
+.cb-teaser { position: relative; }
+.cb-teaser-bubble {
+  position: absolute;
+  right: calc(100% + 2px);
+  bottom: 40px;
+  margin-bottom: 0;
+  border-bottom-left-radius: 14px;
+  border-bottom-right-radius: 4px;
+  animation: cb-pop 0.35s ease-out;
+}
+.cb-teaser-body { width: max-content; max-width: 230px; }
+
+/* 전신 너구리는 도움말 버튼과 따로 움직인다: 기본 자리는 도움말 버튼 바로 위 */
+.cb-buddy {
+  position: fixed;
+  right: 32px;
+  bottom: 94px;
+  z-index: 1000;
+  font-family: var(--font);
+  animation: none; /* 위치(transform)를 쓰므로 등장 애니메이션은 안쪽 그림에만 */
+}
+.cb-buddy .cb-teaser-raccoon { animation: cb-pop 0.35s ease-out; }
+@media (max-width: 520px) {
+  .cb-buddy { right: 12px; bottom: 76px; }
+}
+
+/* 첫 말풍선: 숨기는 방법 안내 */
+.cb-teaser-tip {
+  display: block;
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--line, #e2e8ef);
+  color: #8a98a6;
+  font-size: 11.5px;
+  line-height: 1.45;
+}

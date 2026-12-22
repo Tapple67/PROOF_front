@@ -50,7 +50,7 @@ const ADMIN_NAV = [
     ['운영', [['/a', '대시보드', 'grid'], ['/a/applications', '지원 내역 · 제출본', 'file']]],
     ['관리', [['/a/companies', '기업 가입 승인', 'building'], ['/a/reports', '신고 처리', 'flag']]],
     ['회원 관리', [['/a/churn', '이탈 위험 회원', 'alert'], ['/a/push', '푸시 보내기', 'bell']]],
-    ['시스템', [['/a/queue', '분석 큐 · 재시도', 'refresh']]],
+    ['시스템', [['/a/queue', '분석 큐 · 재시도', 'refresh'], ['/a/monitoring', '서버 상태', 'pulse']]],
 ];
 
 // 관리자 메뉴 아이콘 (선 아이콘, 글자색을 따라감)
@@ -69,6 +69,7 @@ const ADMIN_ICON = {
     check: 'M9 4h6v3H9zM7 5H5v16h14V5h-2M9 14l2 2 4-4',
     alert: 'M12 3l10 18H2zM12 10v5M12 18h.01',
     bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0',
+    pulse: 'M3 12h4l3-7 4 14 3-7h4',
 };
 
 function AdminIcon({ name }) {

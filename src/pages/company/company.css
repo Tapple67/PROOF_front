@@ -49,3 +49,12 @@
 @media (prefers-reduced-motion: reduce) {
   .cp-app-go { transition: none; }
 }
+
+/* 공고 등록·수정 시 마감 일시 오류 메시지 전체 표시 */
+.pf-field:has(#posting-closeAt) .err {
+    white-space: nowrap;
+    overflow: visible;
+    text-overflow: clip;
+    width: max-content;
+    max-width: none;
+}

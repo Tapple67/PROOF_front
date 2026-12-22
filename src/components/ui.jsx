@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { KIND, VERDICT, getMe, kindClass, logout, rateClass } from '../api/api';
 import { ROLE_KEY, getAccessToken, getLoginUser, setLoginUser } from '../api/http';
 import logoNavy from '../assets/logo.svg';
@@ -72,6 +72,7 @@ function Footer() {
                 <Logo />
                 <div>프루프 · 채용공고 추천과 자기소개서 첨삭</div>
                 <div>정규 프로젝트 2 · 짱짱2조</div>
+                <div><Link to="/terms">이용약관</Link> · <Link to="/privacy">개인정보 처리방침</Link></div>
             </div>
         </footer>
     );

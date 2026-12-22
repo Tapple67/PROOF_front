@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { GITHUB_LOGIN_URL, GOOGLE_LOGIN_URL, login, logout, sendEmailCode, signUp, verifyEmailCode } from '../api/api';
+import PolicyAgreement from '../components/PolicyAgreement';
 import { HOME_BY_ROLE, Logo, MessageSlot, StableLabel, setRole } from '../components/ui';
 // 소셜 로그인에 실패하면 백엔드가 /login?error=코드 로 돌려보낸다
 const SOCIAL_ERROR = {
@@ -74,6 +75,10 @@ export function Login() {
       {/* 화면 안에서 요청하는 게 아니라 브라우저가 구글 · 깃허브로 이동해야 해서 Link · fetch가 아닌 a를 쓴다 */}
       <a className="btn block" href={GOOGLE_LOGIN_URL} style={{ marginTop: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}><GoogleLogo />Google로 로그인</a>
       <a className="btn block" href={GITHUB_LOGIN_URL} style={{ marginTop: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}><GithubLogo />GitHub로 로그인</a>
+      {/* 소셜 계정은 처음 로그인할 때 바로 가입되므로 버튼 아래에서 약관을 안내한다 */}
+      <p className="muted small" style={{ margin: '10px 0 0', textAlign: 'center', wordBreak: 'keep-all' }}>
+        Google · GitHub로 처음 로그인하면 회원으로 가입돼요. 계속하면 <Link to="/terms" target="_blank" rel="noopener" style={{ textDecoration: 'underline' }}>이용약관</Link>과 <Link to="/privacy" target="_blank" rel="noopener" style={{ textDecoration: 'underline' }}>개인정보 수집 · 이용</Link>에 동의하고, 만 14세 이상임을 확인하는 것으로 봐요.
+      </p>
       <div className="row small" style={{ marginTop: 14, justifyContent: 'center' }}>
         <Link to="/signup" className="muted">회원가입</Link><span className="muted">·</span><Link to="/c/signup" className="muted">기업 회원가입</Link>
       </div>
@@ -87,6 +92,7 @@ export function Signup() {
     const [error, setError] = useState(null);
     const [done, setDone] = useState(null);
     const [sending, setSending] = useState(false);
+    const [agreed, setAgreed] = useState(false);
     // 이메일 인증: idle → sent(번호 입력 중) → verified
     const [mail, setMail] = useState({ step: 'idle', code: '', busy: false, error: null });
     const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
@@ -165,7 +171,8 @@ export function Signup() {
           {fieldError(k) && <p className="field-error" title={fieldError(k)}>{fieldError(k)}</p>}
         </div>))}
       <MessageSlot style={{ marginBottom: 12 }}>{error && <p role="alert" style={{ color: 'var(--red)' }}>{error.message}</p>}</MessageSlot>
-      <button className="btn primary block" disabled={sending || !verified} title={verified ? undefined : '이메일 인증을 먼저 해 주세요'}>
+      <PolicyAgreement onChange={setAgreed} />
+      <button className="btn primary block" disabled={sending || !verified || !agreed} title={!verified ? '이메일 인증을 먼저 해 주세요' : !agreed ? '필수 항목에 모두 동의해 주세요' : undefined}>
         <StableLabel labels={['가입하기', '가입 중…']} current={sending ? '가입 중…' : '가입하기'} />
       </button>
       <div className="row small" style={{ marginTop: 14, justifyContent: 'center' }}>

@@ -1,0 +1,35 @@
+/* 이용약관 · 개인정보 처리방침 — 공통 화면의 고정 폭(1100px)을 풀어 휴대폰에서도 읽을 수 있게 한다 */
+body:has(.pf-policy) { min-width: 0; }
+.pf-policy .container { width: 100%; max-width: 832px; }
+
+.pf-policy-bar { background: #fff; border-bottom: 1px solid var(--line); }
+.pf-policy-bar .container { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 24px; padding: 10px 16px; }
+.pf-policy-bar nav { display: flex; gap: 20px; }
+.pf-policy-bar nav a { padding: 10px 0; color: var(--ink-2); font-weight: 500; white-space: nowrap; }
+.pf-policy-bar nav a.active { color: var(--blue); font-weight: 700; }
+
+.pf-policy .main { padding: 32px 16px 64px; }
+.pf-policy article.card { max-width: 800px; padding: 36px 40px; font-size: 15px; line-height: 1.75; word-break: keep-all; overflow-wrap: anywhere; }
+.pf-policy h1 { color: var(--navy); font-size: 26px; line-height: 1.35; }
+.pf-policy h2 { margin: 32px 0 8px; color: var(--navy); font-size: 17px; line-height: 1.5; }
+.pf-policy article p { margin: 8px 0; }
+.pf-policy article ul { margin: 8px 0; padding-left: 20px; }
+.pf-policy article li + li { margin-top: 4px; }
+.pf-policy article .pf-policy-date { color: var(--ink-2); font-size: 13px; }
+.pf-policy article .pf-policy-note { margin: 16px 0 24px; padding: 12px 16px; border-radius: 8px; background: var(--blue-weak); font-size: 13px; }
+
+.pf-policy-table { margin: 12px 0; overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
+.pf-policy-table .table { font-size: 14px; line-height: 1.6; }
+.pf-policy-table .table.wide { min-width: 600px; }
+.pf-policy-table .table th,
+.pf-policy-table .table td { padding: 10px 14px; vertical-align: top; }
+.pf-policy-table .table thead th { background: var(--bg); font-size: 13px; }
+.pf-policy-table .table tbody th { width: 26%; color: var(--ink); font-size: 14px; }
+.pf-policy-table .table tbody tr:last-child th { border-bottom: none; }
+
+@media (max-width: 680px) {
+  .pf-policy .main { padding: 16px 12px 40px; }
+  .pf-policy article.card { padding: 24px 18px; }
+  .pf-policy h1 { font-size: 22px; }
+  .pf-policy-table .table:not(.wide) tbody th { width: 36%; }
+}

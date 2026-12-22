@@ -476,3 +476,44 @@ export function PushSend() {
     </>);
 }
 
+
+// 서버 상태 — Prometheus가 모은 지표를 Grafana 대시보드(PROOF 서버 상태)로 그려 여기 넣는다
+// Grafana 주소는 VITE_GRAFANA_URL (기본 http://localhost:3000). 켜기: PROOF_back에서 docker compose up -d prometheus grafana
+const GRAFANA_URL = (import.meta.env.VITE_GRAFANA_URL || 'http://localhost:3000').replace(/\/$/, '');
+const GRAFANA_DASHBOARD = 'proof-server';
+const RANGES = [['now-15m', '15분'], ['now-1h', '1시간'], ['now-6h', '6시간'], ['now-24h', '24시간']];
+export function ServerStatus() {
+    const [range, setRange] = useState('now-15m');
+    const [reachable, setReachable] = useState(null);
+    const [attempt, setAttempt] = useState(0);
+    useEffect(() => {
+        let active = true;
+        setReachable(null);
+        // 다른 출처라 응답 내용은 못 읽지만(no-cors), 연결이 되는지는 알 수 있다
+        fetch(`${GRAFANA_URL}/api/health`, { mode: 'no-cors', cache: 'no-store' })
+            .then(() => active && setReachable(true))
+            .catch(() => active && setReachable(false));
+        return () => { active = false; };
+    }, [attempt]);
+    const query = `orgId=1&from=${range}&to=now&refresh=10s&theme=light`;
+    const embed = `${GRAFANA_URL}/d/${GRAFANA_DASHBOARD}/?${query}&kiosk`;
+    const full = `${GRAFANA_URL}/d/${GRAFANA_DASHBOARD}/?${query}`;
+    return (<>
+      <PageHead title="서버 상태" desc="Spring · Python 서버의 응답 시간, 스레드 풀 대기열, Gemini 호출을 10초마다 모아 보여 줘요 (Prometheus · Grafana)">
+        <a className="btn pf-btn" href={full} target="_blank" rel="noreferrer">Grafana에서 크게 보기</a>
+      </PageHead>
+      <div className="tabs" role="group" aria-label="볼 기간">
+        {RANGES.map(([value, label]) => <button key={value} type="button" className={`tab ${range === value ? 'on' : ''}`} aria-pressed={range === value} onClick={() => setRange(value)}>최근 {label}</button>)}
+      </div>
+      {reachable === false ? (
+        <div className="pf-card adm-monitor-off">
+          <h2>Grafana에 연결하지 못했어요</h2>
+          <p className="small muted">지표 서버가 꺼져 있어요. PROOF_back 폴더에서 아래 명령으로 켠 뒤 다시 확인해 주세요.</p>
+          <code className="adm-monitor-cmd">docker compose up -d prometheus grafana</code>
+          <div className="adm-acts"><button type="button" className="btn primary pf-btn" onClick={() => setAttempt(n => n + 1)}>다시 확인</button></div>
+        </div>
+      ) : reachable ? (
+        <iframe key={range} className="adm-monitor" src={embed} title="PROOF 서버 상태 대시보드"/>
+      ) : <div className="pf-card adm-monitor-wait small muted">Grafana에 연결하는 중…</div>}
+    </>);
+}

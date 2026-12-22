@@ -48,3 +48,10 @@
 .adm-push textarea.input { resize: vertical; min-height: 72px; }
 .adm-push-preview { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); }
 .adm-push-preview span:last-child { white-space: pre-wrap; word-break: break-word; }
+
+/* 서버 상태 (Grafana 대시보드를 화면 높이에 맞춰 넣는다. 대시보드 안에서 스크롤) */
+.adm-monitor { display: block; width: 100%; height: calc(100vh - 230px); min-height: 640px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
+.adm-monitor-off { display: flex; flex-direction: column; gap: 10px; }
+.adm-monitor-off p { margin: 0; }
+.adm-monitor-cmd { display: block; padding: 12px 14px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); font-size: 13px; }
+.adm-monitor-wait { text-align: center; padding: 48px 24px; }

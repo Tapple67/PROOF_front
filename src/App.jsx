@@ -7,7 +7,7 @@ import {
 } from './components/ui';
 import { Login, Signup } from './pages/Auth';
 import { Privacy, Terms } from './pages/Policy';
-import { ChurnRisks, Companies, Dashboard, PushSend, Reports } from './pages/admin/Admin';
+import { ChurnRisks, Companies, Dashboard, PushSend, Reports, ServerStatus } from './pages/admin/Admin';
 import { CompanyHome, CompanySignup, PostingNew, Applicants, Submission } from './pages/company/Company';
 import Landing from './pages/landing/Landing';
 import { Applications } from './pages/personal/Apply';
@@ -112,6 +112,7 @@ export default function App() {
                     <Route path="reports" element={<Reports />} />
                     <Route path="churn" element={<ChurnRisks />} />
                     <Route path="push" element={<PushSend />} />
+                    <Route path="monitoring" element={<ServerStatus />} />
                     <Route path="applications" element={<PendingScreen title="지원 내역 · 제출본" />} />
                     <Route path="queue" element={<PendingScreen title="분석 큐" />} />
                 </Route>

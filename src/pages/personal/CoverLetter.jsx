@@ -751,3 +751,24 @@ function FeedbackResult({ feedback }) {
         </div>
     );
 }
+
+// 추천 문장을 클립보드에 복사하고 잠깐 '복사됨'을 보여 준다.
+function CopyButton({ text }) {
+    const [copied, setCopied] = useState(false);
+
+    async function copy() {
+        try {
+            await navigator.clipboard.writeText(text);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1500);
+        } catch {
+            // 권한이 없으면 복사만 건너뛴다. 사용자는 직접 드래그해 복사할 수 있다.
+        }
+    }
+
+    return (
+        <button className="btn" type="button" onClick={copy}>
+            {copied ? '복사됨' : '복사'}
+        </button>
+    );
+}

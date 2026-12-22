@@ -74,3 +74,8 @@
 .cl-edit + .cl-edit { margin-top: 12px; }
 .cl-edit .del, .cl-edit .add { border-radius: 6px; padding: 8px 12px; }
 .cl-edit .cl-why { margin: 8px 0 0; font-size: 12px; color: #5f6c79; }
+.cl-edit .add.with-copy { display: flex; align-items: center; gap: 12px; }
+.cl-edit .add.with-copy span { flex: 1; }
+.cl-edit .add .btn { padding: 4px 10px; font-size: 12px; flex-shrink: 0; }
+.cl-edit .del { text-decoration: none; border-left: 3px solid var(--red); }
+.cl-edit .add { border-left: 3px solid var(--green); }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { KIND, VERDICT, getMe, kindClass, logout, rateClass } from '../api/api';
 import { ROLE_KEY, getAccessToken, getLoginUser, setLoginUser } from '../api/http';
 import logoNavy from '../assets/logo.svg';
@@ -61,14 +61,14 @@ const ADMIN_ICON = {
     flag: 'M5 21V4M5 4h12l-2 4 2 4H5',
     refresh: 'M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4',
     logout: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10',
-    alert: 'M12 3l10 18H2zM12 10v5M12 18h.01',
-    bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0',
     spark: 'M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z',
     list: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
     nodes: 'M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M5 4.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4M19 4.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4M12 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4M6.6 7.6l3.6 3M17.4 7.6l-3.6 3M12 14.5V18',
     pen: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
     bookmark: 'M6 3h12v18l-6-4-6 4z',
     check: 'M9 4h6v3H9zM7 5H5v16h14V5h-2M9 14l2 2 4-4',
+    alert: 'M12 3l10 18H2zM12 10v5M12 18h.01',
+    bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0',
 };
 
 function AdminIcon({ name }) {
@@ -95,6 +95,7 @@ function Footer() {
                 <Logo />
                 <div>프루프 · 채용공고 추천과 자기소개서 첨삭</div>
                 <div>정규 프로젝트 2 · 짱짱2조</div>
+                <div><Link to="/terms">이용약관</Link> · <Link to="/privacy">개인정보 처리방침</Link></div>
             </div>
         </footer>
     );

@@ -13,7 +13,7 @@ body:has(.pf-ld) { min-width: 0; }
 .pf-ld .pf-ld-btn.pf-ld-primary:hover { background: var(--navy); border-color: var(--navy); }
 
 /* 질문 화면 */
-.pf-ld .pf-ld-ask { min-height: 100dvh; display: grid; grid-template-rows: 1fr auto; background: #fff; color: var(--navy); padding: 24px 20px; }
+.pf-ld .pf-ld-ask { min-height: 100dvh; display: grid; grid-template-rows: 1fr auto auto; background: #fff; color: var(--navy); padding: 24px 20px; }
 .pf-ld .pf-ld-ask-body { align-self: center; justify-self: center; width: 100%; max-width: 560px; text-align: center; }
 .pf-ld .pf-ld-wordmark { display: block; width: min(320px,76vw); height: auto; margin: 0 auto 32px; user-select: none; -webkit-user-select: none; touch-action: manipulation; overflow: visible; }
 .pf-ld .pf-ld-letter { transition: opacity .6s ease; }
@@ -31,6 +31,7 @@ body:has(.pf-ld) { min-width: 0; }
 .pf-ld .pf-ld-choice:hover { border-color: var(--blue); }
 .pf-ld .pf-ld-choice.pf-ld-main { background: var(--blue); border-color: var(--blue); color: #fff; }
 .pf-ld .pf-ld-choice.pf-ld-main:hover { background: var(--navy); border-color: var(--navy); }
+.pf-ld .pf-ld-ask-app { text-align: center; margin: 24px 0 12px; }
 .pf-ld .pf-ld-ask-foot { text-align: center; font-size: 14px; color: var(--ink-2); }
 .pf-ld .pf-ld-link { background: none; border: 0; padding: 10px 6px; text-decoration: underline; text-underline-offset: 3px; font-weight: 500; }
 

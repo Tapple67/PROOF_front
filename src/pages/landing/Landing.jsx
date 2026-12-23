@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { APP_FILE } from '../../api/app';
 import { Logo } from '../../components/ui';
 import EyeLogo from './EyeLogo';
 import Raccoon from './Raccoon';
@@ -136,6 +137,9 @@ function Ask({ onNew }) {
                     <Link to="/login" className="pf-ld-choice">네, 회원이에요<small>로그인하기</small></Link>
                     <button type="button" className="pf-ld-choice pf-ld-main" onClick={onNew}>아니요, 처음이에요<small>이용 방법 보기</small></button>
                 </div>
+            </div>
+            <div className="pf-ld-ask-app">
+                <a href={APP_FILE} download="proof.apk" className="pf-ld-btn">안드로이드 앱 내려받기</a>
             </div>
             <p className="pf-ld-ask-foot">채용 담당자이신가요?<Link to="/c/signup" className="pf-ld-link">기업 회원가입</Link></p>
         </section>

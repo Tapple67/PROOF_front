@@ -14,7 +14,7 @@ export const getRole = () => localStorage.getItem(ROLE_KEY);
 export const setRole = role => localStorage.setItem(ROLE_KEY, role);
 export const HOME_BY_ROLE = { PERSONAL: '/p', COMPANY: '/c', ADMIN: '/a' };
 
-// 개인 화면은 상단에서 '공고 · 마이페이지' 모드를 고르고, 로고 아래 사이드바에서 세부 메뉴를 고른다
+// 개인 화면은 상단에서 '공고 · 마이페이지 · 앱' 모드를 고르고, 로고 아래 사이드바에서 세부 메뉴를 고른다
 // match: 이 경로들에 있으면 그 모드로 본다 (세부 메뉴에 없는 화면 포함)
 const PERSONAL_MODES = [
     {
@@ -34,6 +34,12 @@ const PERSONAL_MODES = [
             ['/p/applications', '지원 내역', 'check'],
         ],
         match: ['/p/documents', '/p/space', '/p/cover-letter', '/p/bookmarks', '/p/applications'],
+    },
+    {
+        key: 'app',
+        label: '앱',
+        items: [['/p/app', '앱 내려받기', 'phone']],
+        match: ['/p/app'],
     },
 ];
 
@@ -68,6 +74,7 @@ const ADMIN_ICON = {
     pen: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
     bookmark: 'M6 3h12v18l-6-4-6 4z',
     check: 'M9 4h6v3H9zM7 5H5v16h14V5h-2M9 14l2 2 4-4',
+    phone: 'M7 3h10v18H7zM11 18h2',
     alert: 'M12 3l10 18H2zM12 10v5M12 18h.01',
     bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0',
     pulse: 'M3 12h4l3-7 4 14 3-7h4',
@@ -196,7 +203,7 @@ function SideMenu({ mode }) {
         <aside className="personal-side">
             <nav aria-label={`${mode.label} 메뉴`}>
                 <div className="side-title">{mode.label}</div>
-                <div className="side-list" key={mode.key} data-from={mode.key === 'my' ? 'right' : 'left'}>
+                <div className="side-list" key={mode.key} data-from={mode.key === 'postings' ? 'left' : 'right'}>
                     {mode.items.map(([to, label, icon]) => (
                         <NavLink key={to} to={to}>
                             <AdminIcon name={icon} />

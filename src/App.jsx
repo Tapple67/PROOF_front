@@ -5,6 +5,7 @@ import { getAccessToken } from './api/http';
 import {
     AdminLayout, CompanyLayout, HOME_BY_ROLE, PageHead, PersonalLayout, getRole,
 } from './components/ui';
+import AppDownload from './pages/AppDownload';
 import { Login, Signup } from './pages/Auth';
 import { Privacy, Terms } from './pages/Policy';
 import { ChurnRisks, Companies, Dashboard, PushSend, Reports, ServerStatus } from './pages/admin/Admin';
@@ -97,6 +98,7 @@ export default function App() {
                     <Route path="compare" element={<PendingScreen title="수정 전후 비교" />} />
                     <Route path="bookmarks" element={<Bookmarks />} />
                     <Route path="applications" element={<Applications />} />
+                    <Route path="app" element={<AppDownload />} />
                 </Route>
 
                 <Route path="/c" element={<Guard role="COMPANY"><CompanyLayout /></Guard>}>

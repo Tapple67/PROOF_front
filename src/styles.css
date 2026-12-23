@@ -328,7 +328,7 @@ body:has(.personal-shell) {
 .mode-switch {
   position: relative;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   min-height: 50px;
   padding: 5px;
   border: 1px solid var(--line);
@@ -341,7 +341,7 @@ body:has(.personal-shell) {
   top: 5px;
   bottom: 5px;
   left: 5px;
-  width: calc(50% - 5px);
+  width: calc((100% - 10px) / 3);
   border-radius: 999px;
   background: var(--navy);
   box-shadow: 0 6px 14px rgba(15, 58, 92, 0.22);
@@ -350,6 +350,10 @@ body:has(.personal-shell) {
 
 .mode-switch[data-mode="my"] .mode-thumb {
   transform: translateX(100%);
+}
+
+.mode-switch[data-mode="app"] .mode-thumb {
+  transform: translateX(200%);
 }
 
 .mode-switch button {

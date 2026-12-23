@@ -202,8 +202,6 @@ export const setAllSuggestions = (answerId, status) => {
     return wait(true);
 };
 
-export const getApplications = () => wait(db.applications);
-
 // 쿼리 문자열 만들기 — 빈 값은 뺀다
 const query = (params = {}) => {
     const q = new URLSearchParams();
@@ -262,6 +260,9 @@ export const getChurnRisks = (params) => request(`/api/v1/admin/churn/risks${que
 /** 관리자: 이탈 채점 지금 실행 → { scoredOn, modelVersion, scored, risky, pushed, alreadyPushed, noToken, sent } */
 export const runChurnScore = () => request('/api/v1/admin/churn/score', { method: 'POST' });
 
+/** 관리자: 대시보드 전체 지원 수 → { total } */
+export const getApplicationSummary = () => request('/api/v1/admin/applications/summary');
+
 /** 관리자: 푸시 화면 안내 → { usersWithToken } */
 export const getPushSummary = () => request('/api/v1/admin/push/summary');
 
@@ -281,19 +282,6 @@ export const createReport = ({ targetType, targetId, reason, memo }) =>
         method: 'POST',
         body: { targetType, targetId, reason, memo: memo || null },
     });
-
-export const getQueue = () => wait(db.queue);
-
-export const retryAnalysis = (id) => {
-    const job = db.queue.find(item => item.analysisId === id);
-    if (job) {
-        job.status = 'QUEUED';
-        job.attempt = 0;
-        job.error = '';
-        job.step = 'QUEUE';
-    }
-    return wait(job);
-};
 
 // 화면 표시용 라벨
 export const KIND = {

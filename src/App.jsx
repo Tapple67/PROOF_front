@@ -113,8 +113,6 @@ export default function App() {
                     <Route path="churn" element={<ChurnRisks />} />
                     <Route path="push" element={<PushSend />} />
                     <Route path="monitoring" element={<ServerStatus />} />
-                    <Route path="applications" element={<PendingScreen title="지원 내역 · 제출본" />} />
-                    <Route path="queue" element={<PendingScreen title="분석 큐" />} />
                 </Route>
 
                 <Route path="*" element={<Navigate to="/" replace />} />

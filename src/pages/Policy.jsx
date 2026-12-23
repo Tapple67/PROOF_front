@@ -87,7 +87,7 @@ export function Terms() {
     return (
         <PolicyPage title="프루프 이용약관" dateName="termsEffectiveDate">
             <Section title="1. 목적">
-                <p>이 약관은 짱짱2조(이하 &quot;팀&quot;)가 정규 프로젝트로 운영하는 프루프(이하 &quot;서비스&quot;)를 이용할 때 팀과 회원의 권리와 의무를 정합니다.</p>
+                <p>이 약관은 프루프랩(이하 &quot;팀&quot;)이 정규 프로젝트로 운영하는 프루프(이하 &quot;서비스&quot;)를 이용할 때 팀과 회원의 권리와 의무를 정합니다.</p>
             </Section>
 
             <Section title="2. 서비스 내용">
@@ -167,7 +167,7 @@ export function Terms() {
 export function Privacy() {
     return (
         <PolicyPage title="프루프 개인정보 처리방침" dateName="privacyEffectiveDate">
-            <p>짱짱2조(이하 &quot;팀&quot;)는 프루프를 운영하면서 회원의 개인정보를 아래와 같이 처리합니다.</p>
+            <p>프루프랩(이하 &quot;팀&quot;)은 프루프를 운영하면서 회원의 개인정보를 아래와 같이 처리합니다.</p>
 
             <Section title="1. 처리하는 정보와 목적">
                 <PolicyTable

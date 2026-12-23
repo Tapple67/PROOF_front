@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { getApplications, getChurnRisks, getCompanies, getCompanyRegCert, getPushSummary, getQueue, getReports, handleReport, postingOf, retryAnalysis, reviewCompany, runChurnScore, sendAdminPush } from '../../api/api';
+import { getApplicationSummary, getChurnRisks, getCompanies, getCompanyRegCert, getPushSummary, getReports, handleReport, reviewCompany, runChurnScore, sendAdminPush } from '../../api/api';
 import { getPostingPage } from '../../api/postingApi';
-import { MessageSlot, PageHead, StableLabel, useLoad, useToast } from '../../components/ui';
+import { MessageSlot, PageHead, StableLabel, useToast } from '../../components/ui';
 import './admin.css';
-const Num = ({ label, value, color, sub }) => (<div className="card"><div className="small muted">{label}</div><div className="rate mid" style={{ color }}>{value}</div>{sub && <div className="small muted">{sub}</div>}</div>);
 // 숫자 카드 — 값을 못 얻으면 '-'로 두고, to가 있으면 카드 전체가 바로가기가 된다
 function Stat({ label, value, sub, tone, to }) {
     const body = (<>
@@ -14,24 +13,23 @@ function Stat({ label, value, sub, tone, to }) {
     </>);
     return to ? <Link to={to} className="adm-stat link">{body}</Link> : <div className="adm-stat">{body}</div>;
 }
-// A01 · 대시보드 — 실제 API로 셀 수 있는 값만 보여 주고, 집계 API가 없는 값은 '-'로 둔다
+// A01 · 대시보드 — 실제 API로 셀 수 있는 값만 보여 주고, 불러오지 못한 값은 '-'로 둔다
 export function Dashboard() {
     const [pending, pendingError] = useApi(() => getCompanies({ status: 'PENDING', page: 0, size: 5 }), []);
     const [received, receivedError] = useApi(() => getReports({ status: 'RECEIVED', page: 0, size: 5 }), []);
     const [inProgress] = useApi(() => getReports({ status: 'IN_PROGRESS', page: 0, size: 1 }), []);
     const [open] = useApi(() => getPostingPage(0, 1), []);
+    const [applications] = useApi(getApplicationSummary, []);
     const loginError = [pendingError, receivedError].find(e => e && (e.status === 401 || e.status === 403));
     return (<>
       <PageHead title="대시보드" desc="지금 처리할 일을 확인하고 바로 이동해요"/>
       {loginError && <div style={{ marginBottom: 16 }}><LoadError error={loginError}/></div>}
-      <div className="adm-stats">
+      <div className="adm-stats five">
         <Stat label="승인 대기 기업" value={pending?.totalElements} sub="기업 가입 승인" tone="warn" to="/a/companies"/>
         <Stat label="접수된 신고" value={received?.totalElements} sub="신고 처리" tone="danger" to="/a/reports"/>
         <Stat label="처리 중인 신고" value={inProgress?.totalElements} sub="신고 처리" to="/a/reports"/>
         <Stat label="게시 중인 공고" value={open?.page?.totalElements} sub="구직자에게 보이는 공고"/>
-        {/* 전체 지원 수 · 분석 큐는 관리자용 집계 API가 아직 없어 값을 만들지 않는다 */}
-        <Stat label="전체 지원" sub="집계 API 준비 중"/>
-        <Stat label="분석 대기" sub="집계 API 준비 중"/>
+        <Stat label="전체 지원" value={applications?.total} sub="지금까지 제출된 지원"/>
       </div>
       <div className="adm-two">
         <section className="pf-card">
@@ -313,44 +311,6 @@ export function Reports() {
       {toast}
     </>);
 }
-// A05 · 지원 내역 · 제출본 (ADM-13)
-export function AdminApplications() {
-    const [apps] = useLoad(getApplications);
-    if (!apps)
-        return null;
-    return (<>
-      <PageHead title="지원 내역 · 제출본" desc="모든 지원의 고정된 제출본을 확인해요"/>
-      <div className="card"><table className="table"><thead><tr><th>기업 · 공고</th><th>지원자</th><th>매칭률</th><th>상태</th><th>제출일시</th><th>분석</th></tr></thead>
-        <tbody>{apps.map(a => {
-            const p = postingOf(a.postingId);
-            return (<tr key={a.applicationId}><td>{p.orgName} · {p.title}</td><td><b>{a.userName}</b></td><td>{a.matchRate}%</td><td>{a.status}</td><td>{a.submittedAt}</td><td className="muted">#{a.analysisId}</td></tr>);
-        })}</tbody></table></div>
-    </>);
-}
-// A06 · 분석 큐 · 재시도 (ADM-14 · 15)
-export function Queue() {
-    const [q, reload] = useLoad(getQueue);
-    const [filter, setFilter] = useState('ALL');
-    if (!q)
-        return null;
-    const label = { QUEUED: ['대기', 'b-gray'], RUNNING: ['분석 중', 'b-blue'], RETRYING: ['재시도 중', 'b-yellow'], FAILED: ['실패', 'b-red'], DONE: ['완료', 'b-green'] };
-    const list = q.filter(x => filter === 'ALL' || x.status === filter);
-    return (<>
-      <PageHead title="분석 큐 · 재시도" desc="분석 요청은 작업 큐로 처리하고, 실패하면 최대 3번 재시도해요"/>
-      <div className="grid-4" style={{ marginBottom: 18 }}>
-        <Num label="대기" value={`${q.filter(x => x.status === 'QUEUED').length}건`} color="var(--ink)"/>
-        <Num label="처리 중" value={`${q.filter(x => ['RUNNING', 'RETRYING'].includes(x.status)).length}건`} color="var(--blue)"/>
-        <Num label="오늘 완료" value="312건" color="var(--green)"/>
-        <Num label="오늘 실패" value={`${q.filter(x => x.status === 'FAILED').length}건`} color="var(--red)"/>
-      </div>
-      <div className="tabs">{['ALL', 'QUEUED', 'RUNNING', 'RETRYING', 'FAILED'].map(s => <button key={s} className={`tab ${filter === s ? 'on' : ''}`} onClick={() => setFilter(s)}>{s === 'ALL' ? '전체' : label[s][0]}</button>)}</div>
-      <div className="card"><table className="table"><thead><tr><th>분석</th><th>요청자</th><th>공고</th><th>상태</th><th>단계</th><th>시도</th><th>실패 사유</th><th>요청</th><th></th></tr></thead>
-        <tbody>{list.map(x => (<tr key={x.analysisId}><td>#{x.analysisId}</td><td>{x.user}</td><td>{x.posting}</td><td><span className={`badge ${label[x.status][1]}`}>{label[x.status][0]}</span></td>
-            <td className="small">{x.step}</td><td>{x.attempt} / 3</td><td className="small" style={{ color: 'var(--red)' }}>{x.error}</td><td>{x.requestedAt}</td>
-            <td>{x.status === 'FAILED' && <button className="btn primary" onClick={async () => { await retryAnalysis(x.analysisId); reload(); }}>재시도</button>}</td></tr>))}</tbody></table></div>
-    </>);
-}
-
 // 이탈 위험 회원 — 매일 15:10 채점 결과 (행동 로그 → 특징 6개 → 모델). 점수는 확률이 아니라 순서로만 본다
 const topPct = (rank) => `상위 ${Math.max(1, Math.round((1 - rank) * 100))}%`;
 export function ChurnRisks() {

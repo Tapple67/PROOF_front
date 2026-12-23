@@ -83,13 +83,6 @@ export const suggestions = [
     { suggestionId: 803, answerId: 40, changeType: 'ADD', afterText: '복합 인덱스를 다시 설계해…', reasonType: 'IMPROVE', reason: "담당 업무 '조회 성능 개선'을 수치로 보여줬어요", evidencePath: '경험 공간 › GitHub › q-flow › 성과', status: 'PENDING' },
     { suggestionId: 804, answerId: 40, changeType: 'ADD', reasonType: 'MISSING', reason: "'테스트 코드' 요건은 자료에서 찾지 못했어요", evidencePath: '없는 경험은 쓰지 않아요. 관련 자료가 있으면 경험 공간에 추가해 주세요.', status: 'PENDING' },
 ];
-// ---------------------------------------------------------------- 지원
-export const applications = [
-    { applicationId: 55, postingId: 7, userName: '김서윤', analysisId: 101, status: 'REVIEWING', submittedAt: '2026-11-25 18:20', matchRate: 80, matched: 8, evaluated: 10, notFound: ['테스트 코드 작성', 'AWS 클라우드 운영 경험'] },
-    { applicationId: 56, postingId: 7, userName: '이민재', analysisId: 2320, status: 'SUBMITTED', submittedAt: '2026-11-26 09:41', matchRate: 70, matched: 7, evaluated: 10, notFound: ['JPA · RDBMS 스키마 설계', 'Docker 기반 배포'] },
-    { applicationId: 57, postingId: 7, userName: '박도윤', analysisId: 2331, status: 'INTERVIEW', submittedAt: '2026-11-24 20:03', matchRate: 90, matched: 9, evaluated: 10, notFound: ['정보처리기사'] },
-    { applicationId: 58, postingId: 7, userName: '최하은', analysisId: 2340, status: 'SUBMITTED', submittedAt: '2026-11-27 11:15', matchRate: 50, matched: 5, evaluated: 10, notFound: ['테스트 코드 작성', '운영 중 발생한 문제를 해결한 경험', 'AWS 클라우드 운영 경험'] },
-];
 // ---------------------------------------------------------------- 관리자
 export const companies = [
     { companyId: 3, name: '모노랩스', businessRegNo: '214-88-12345', industry: '제조 IT', applicant: '정하린 · 인사 담당', approvalStatus: 'APPROVED', createdAt: '2026-11-20' },
@@ -100,11 +93,4 @@ export const companies = [
 export const reports = [
     { reportId: 9, targetType: 'POSTING', target: '웨이브웍스 · 플랫폼 개발자', reason: '허위 공고 의심', memo: '연락처가 개인 번호예요', reporter: '이민재', status: 'RECEIVED', createdAt: '2026-11-26 21:04' },
     { reportId: 10, targetType: 'ANALYSIS', target: '분석 #2402 · 오르빗테크', reason: '잘못된 판정', memo: 'Redis 경험이 있는데 누락으로 나와요', reporter: '최하은', status: 'IN_PROGRESS', createdAt: '2026-11-27 08:30' },
-];
-export const queue = [
-    { analysisId: 2402, user: '이민재', posting: '오르빗테크 · 주니어 서버', status: 'FAILED', step: 'RETRIEVE', attempt: 3, error: 'FastAPI timeout (30s)', requestedAt: '09:12' },
-    { analysisId: 2410, user: '최하은', posting: '모노랩스 · 신입 백엔드', status: 'RUNNING', step: 'FEEDBACK', attempt: 1, error: '', requestedAt: '14:02' },
-    { analysisId: 2411, user: '박도윤', posting: '웨이브웍스 · 플랫폼', status: 'RETRYING', step: 'RETRIEVE', attempt: 2, error: 'LLM rate limit', requestedAt: '14:03' },
-    { analysisId: 2412, user: '김서윤', posting: '넥스트팩토리 · MES 백엔드', status: 'QUEUED', step: 'QUEUE', attempt: 0, error: '', requestedAt: '14:05' },
-    { analysisId: 2413, user: '정우진', posting: '모노랩스 · 신입 백엔드', status: 'QUEUED', step: 'QUEUE', attempt: 0, error: '', requestedAt: '14:05' },
 ];

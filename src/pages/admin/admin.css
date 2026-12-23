@@ -2,6 +2,8 @@
 
 /* 대시보드 숫자 카드 */
 .adm-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+/* 대시보드 다섯 칸 — 넓은 화면에서는 한 줄로 */
+@media (min-width: 1200px) { .adm-stats.five { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 .adm-stat { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; display: flex; flex-direction: column; gap: 6px; color: var(--ink); }
 .adm-stat.link { transition: border-color .15s, box-shadow .15s; }
 .adm-stat.link:hover { border-color: #0873b0; box-shadow: 0 2px 10px rgba(15, 58, 92, .08); }

@@ -4,6 +4,7 @@ import { KIND, VERDICT, getMe, kindClass, logout, rateClass } from '../api/api';
 import { ROLE_KEY, getAccessToken, getLoginUser, setLoginUser } from '../api/http';
 import logoNavy from '../assets/logo.svg';
 import logoWhite from '../assets/logo-white.svg';
+import qrProof from '../assets/qr-proof.svg';
 import ChatbotWidget from './chatbot/ChatbotWidget';
 
 export const loginName = fallback => getLoginUser()?.name || fallback;
@@ -47,10 +48,10 @@ const COMPANY_NAV = [
 ];
 
 const ADMIN_NAV = [
-    ['운영', [['/a', '대시보드', 'grid'], ['/a/applications', '지원 내역 · 제출본', 'file']]],
+    ['운영', [['/a', '대시보드', 'grid']]],
     ['관리', [['/a/companies', '기업 가입 승인', 'building'], ['/a/reports', '신고 처리', 'flag']]],
     ['회원 관리', [['/a/churn', '이탈 위험 회원', 'alert'], ['/a/push', '푸시 보내기', 'bell']]],
-    ['시스템', [['/a/queue', '분석 큐 · 재시도', 'refresh'], ['/a/monitoring', '서버 상태', 'pulse']]],
+    ['시스템', [['/a/monitoring', '서버 상태', 'pulse']]],
 ];
 
 // 관리자 메뉴 아이콘 (선 아이콘, 글자색을 따라감)
@@ -99,6 +100,18 @@ function Footer() {
                 <div><Link to="/terms">이용약관</Link> · <Link to="/privacy">개인정보 처리방침</Link></div>
             </div>
         </footer>
+    );
+}
+
+// 시연용 QR 코드 — 휴대폰으로 찍으면 배포된 서비스가 열린다.
+// 주소가 바뀌면 assets/qr-proof.svg도 새 주소로 다시 만들어야 한다
+function DemoQr() {
+    return (
+        <div className="demo-qr">
+            <img src={qrProof} alt="프루프 접속 QR 코드 (proof.p-e.kr)" width="120" height="120" />
+            <b>휴대폰으로 접속하기</b>
+            <span>proof.p-e.kr</span>
+        </div>
     );
 }
 
@@ -214,7 +227,10 @@ export function PersonalLayout() {
             />
 
             <div className="personal-body">
-                <SideMenu mode={mode} />
+                <div className="side-col">
+                    <SideMenu mode={mode} />
+                    <DemoQr />
+                </div>
                 <main className="main">
                     <div className="container"><Outlet /></div>
                 </main>
@@ -305,6 +321,7 @@ export function CompanyLayout() {
             <main className="main">
                 <div className="container"><ApprovalBanner /><Outlet /></div>
             </main>
+            <div className="company-qr"><DemoQr /></div>
             <Footer />
             <ChatbotWidget role="COMPANY" />
         </div>
@@ -338,6 +355,7 @@ export function AdminLayout() {
                 ))}
 
                 <div className="bottom">
+                    <DemoQr />
                     <a href="/login" onClick={event => { event.preventDefault(); signOut(); }}>
                         <AdminIcon name="logout" />로그아웃
                     </a>

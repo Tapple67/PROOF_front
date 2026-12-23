@@ -95,7 +95,7 @@ function Footer() {
             <div className="container">
                 <Logo />
                 <div>프루프 · 채용공고 추천과 자기소개서 첨삭</div>
-                <div>정규 프로젝트 2 · 짱짱2조</div>
+                <div>정규 프로젝트 2 · 프루프랩</div>
                 <div><Link to="/terms">이용약관</Link> · <Link to="/privacy">개인정보 처리방침</Link></div>
             </div>
         </footer>

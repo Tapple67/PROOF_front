@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { sendChat } from '../../api/chatApi';
 import { getLoginUser } from '../../api/http';
@@ -58,7 +58,7 @@ const TEXT = {
 
 const MAX_HISTORY = 10;
 const TEASER_DELAY = 2500;
-const TEASER_SHOW = 6000; // 말풍선이 화면을 오래 가리지 않게 잠시 뒤 스스로 닫는다
+const TEASER_SHOW = 8000; // 말풍선이 화면을 오래 가리지 않게 잠시 뒤 스스로 닫는다
 const TEASER_SEEN_KEY = 'proof.chatbot.teaserSeen';
 const SLOW_AFTER = 8000; // 이 시간이 지나도 답이 없으면 안내 문구를 바꾼다
 
@@ -66,6 +66,10 @@ const SLOW_AFTER = 8000; // 이 시간이 지나도 답이 없으면 안내 문�
 const PANEL_MIN = { w: 320, h: 420 };
 const EDGE = 8; // 화면 가장자리와 띄울 최소 간격
 const PANEL_KEY = 'proof.chatbot.panel';
+const FAB_KEY = 'proof.chatbot.fab'; // 도움말 버튼(+대화창) 위치
+const BUDDY_KEY = 'proof.chatbot.buddy'; // 전신 너구리 위치 (도움말 버튼과 따로 움직인다)
+const UNDO_MS = 5000;
+const CLICK_SLOP = 5; // 이만큼(px) 안 움직이면 끌기가 아니라 클릭으로 본다
 const NARROW = 520; // 이 폭 이하(모바일)에서는 화면에 꽉 차게 두고 옮기지 않는다
 
 function loadPanel() {
@@ -83,6 +87,25 @@ function savePanel(panel) {
         // 저장이 막혀 있어도 이번 화면에서는 그대로 쓴다
     }
 }
+
+function loadPos(key) {
+    try {
+        return { x: 0, y: 0, ...JSON.parse(localStorage.getItem(key) || '{}') };
+    } catch {
+        return { x: 0, y: 0 };
+    }
+}
+
+function savePos(key, pos) {
+    try {
+        localStorage.setItem(key, JSON.stringify(pos));
+    } catch {
+        // 저장이 막혀 있어도 이번 화면에서는 그대로 쓴다
+    }
+}
+
+const loadFab = () => loadPos(FAB_KEY);
+const saveFab = fab => savePos(FAB_KEY, fab);
 
 function clamp(value, min, max) {
     return Math.min(Math.max(value, min), Math.max(min, max));
@@ -110,6 +133,45 @@ function renderText(text) {
     ));
 }
 
+// 프구리와 어울리는 너구리 쓰레기통 (귀 달린 뚜껑 · 얼굴 · 볼터치, 색은 마스코트와 같게)
+// 위에 올리면 뚜껑이 열리고 웃는 눈으로 바뀐다 (CSS: .cb-trash-over)
+function TrashIcon() {
+    return (
+        <svg className="cb-trash-svg" viewBox="0 0 48 48" width="40" height="40" aria-hidden="true">
+            <ellipse cx="24" cy="44.5" rx="11" ry="1.8" fill="#2B5F82" opacity="0.15" />
+            {/* 몸통 */}
+            <path d="M12.5 19.5h23l-2.1 20.3a3.6 3.6 0 0 1-3.6 3.2H18.2a3.6 3.6 0 0 1-3.6-3.2z"
+                fill="#F3F7FB" stroke="#2B5F82" strokeWidth="2" strokeLinejoin="round" />
+            {/* 너구리 꼬리 같은 줄무늬 */}
+            <path d="M14.1 34.5h19.8" stroke="#B3C4D8" strokeWidth="3" strokeLinecap="round" />
+            <path d="M14.5 38.3h19" stroke="#B3C4D8" strokeWidth="2.2" strokeLinecap="round" opacity="0.7" />
+            {/* 얼굴 */}
+            <g className="cb-trash-eyes">
+                <circle cx="19.6" cy="26.2" r="1.7" fill="#2B5F82" />
+                <circle cx="28.4" cy="26.2" r="1.7" fill="#2B5F82" />
+                <circle cx="20.1" cy="25.6" r="0.5" fill="#fff" />
+                <circle cx="28.9" cy="25.6" r="0.5" fill="#fff" />
+            </g>
+            <g className="cb-trash-eyes-happy" fill="none" stroke="#2B5F82" strokeWidth="1.6" strokeLinecap="round">
+                <path d="M17.9 26.8q1.7-2 3.4 0" />
+                <path d="M26.7 26.8q1.7-2 3.4 0" />
+            </g>
+            <ellipse cx="16.8" cy="29.3" rx="1.9" ry="1.2" fill="#F7B6C6" />
+            <ellipse cx="31.2" cy="29.3" rx="1.9" ry="1.2" fill="#F7B6C6" />
+            <path className="cb-trash-mouth" d="M22.4 29.2q1.6 1.5 3.2 0" fill="none" stroke="#2B5F82" strokeWidth="1.4" strokeLinecap="round" />
+            {/* 귀 달린 뚜껑 */}
+            <g className="cb-trash-lid">
+                <path d="M13.2 14.6l-0.6-5.2c-0.1-0.9 0.9-1.4 1.6-0.8l3.9 3.6z" fill="#2B5F82" />
+                <path d="M34.8 14.6l0.6-5.2c0.1-0.9-0.9-1.4-1.6-0.8l-3.9 3.6z" fill="#2B5F82" />
+                <path d="M14 12.2l-0.2-2 1.5 1.4z" fill="#F7B6C6" />
+                <path d="M34 12.2l0.2-2-1.5 1.4z" fill="#F7B6C6" />
+                <rect x="10" y="14.2" width="28" height="5.6" rx="2.8" fill="#2B5F82" />
+                <rect x="21" y="11.2" width="6" height="3.4" rx="1.7" fill="#4FA3D9" />
+            </g>
+        </svg>
+    );
+}
+
 export default function ChatbotWidget({ role }) {
     const text = TEXT[role];
     const firstMessages = () => [{ from: 'bot', text: text.greeting(displayName(role)) }];
@@ -124,11 +186,24 @@ export default function ChatbotWidget({ role }) {
 
     const [panel, setPanel] = useState(loadPanel);
     const [narrow, setNarrow] = useState(() => window.innerWidth <= NARROW);
+    const [fab, setFab] = useState(loadFab);
+    const [buddy, setBuddy] = useState(() => loadPos(BUDDY_KEY));
+    const [buddyHidden, setBuddyHidden] = useState(false); // 전신 너구리만 쓰레기통에 넣은 경우
+    // 쓰레기통에 넣으면 숨긴다. 저장하지 않아서 새로고침하거나 다른 메뉴로 가면 다시 나타난다.
+    const [hidden, setHidden] = useState(false);
+    const [undo, setUndo] = useState(false); // 숨긴 직후 '되돌리기' 안내
+    const [trash, setTrash] = useState(null); // 끄는 중: 'show' | 'over'
 
     const listRef = useRef(null);
     const inputRef = useRef(null);
     const panelRef = useRef(null);
     const dragRef = useRef(null);
+    const rootRef = useRef(null);
+    const buddyRef = useRef(null);
+    const fabDragRef = useRef(null);
+    const trashRef = useRef(null);
+    const overTrashRef = useRef(false);
+    const fabMovedRef = useRef(false); // 방금 끌었으면 이어지는 클릭(열기)을 무시한다
     const location = useLocation();
     const navigate = useNavigate();
 
@@ -170,6 +245,10 @@ export default function ChatbotWidget({ role }) {
     }
 
     function toggle() {
+        if (fabMovedRef.current) {
+            fabMovedRef.current = false;
+            return;
+        }
         hideTeaser();
         setOpen(v => !v);
     }
@@ -187,6 +266,12 @@ export default function ChatbotWidget({ role }) {
     useEffect(() => {
         function onResize() {
             setNarrow(window.innerWidth <= NARROW);
+            const root = rootRef.current?.getBoundingClientRect();
+            if (root && (root.left < 0 || root.top < 0 || root.right > window.innerWidth || root.bottom > window.innerHeight)) {
+                const next = { x: 0, y: 0 };
+                saveFab(next);
+                setFab(next);
+            }
             const rect = panelRef.current?.getBoundingClientRect();
             if (rect && (rect.left < 0 || rect.top < 0 || rect.right > window.innerWidth || rect.bottom > window.innerHeight)) {
                 setPanel(p => {
@@ -199,6 +284,133 @@ export default function ChatbotWidget({ role }) {
         window.addEventListener('resize', onResize);
         return () => window.removeEventListener('resize', onResize);
     }, []);
+
+    // 너구리를 옮겨 둔 뒤 대화창을 열면, 대화창이 화면 밖으로 나가지 않게 안쪽으로 당긴다
+    useLayoutEffect(() => {
+        if (!open || narrow || !panelRef.current) return;
+        const r = panelRef.current.getBoundingClientRect();
+        let dx = 0;
+        let dy = 0;
+        if (r.left < EDGE) dx = EDGE - r.left;
+        else if (r.right > window.innerWidth - EDGE) dx = window.innerWidth - EDGE - r.right;
+        if (r.top < EDGE) dy = EDGE - r.top;
+        else if (r.bottom > window.innerHeight - EDGE) dy = window.innerHeight - EDGE - r.bottom;
+        if (dx || dy) setPanel(p => ({ ...p, x: p.x + dx, y: p.y + dy }));
+    }, [open, narrow]);
+
+    // 닫혀 있을 때 너구리·도움말 버튼을 끌면 위젯 전체가 옮겨진다 (살짝 누르면 기존처럼 열기)
+    // kind: 'fab' = 도움말 버튼(+대화창) / 'buddy' = 전신 너구리. 둘은 위치를 따로 기억한다.
+    function startFabDrag(e, kind = 'fab') {
+        if (narrow || e.button !== 0) return;
+        const el = kind === 'buddy' ? buddyRef.current : rootRef.current;
+        fabDragRef.current = {
+            kind, sx: e.clientX, sy: e.clientY, start: kind === 'buddy' ? buddy : fab,
+            rect: el.getBoundingClientRect(), moved: false,
+        };
+        e.currentTarget.setPointerCapture(e.pointerId);
+    }
+
+    function onFabDrag(e) {
+        const drag = fabDragRef.current;
+        if (!drag) return;
+        const dx = e.clientX - drag.sx;
+        const dy = e.clientY - drag.sy;
+        if (!drag.moved && Math.hypot(dx, dy) < CLICK_SLOP) return;
+        drag.moved = true;
+        const t = trashRef.current?.getBoundingClientRect();
+        const over = t && e.clientX >= t.left && e.clientX <= t.right && e.clientY >= t.top && e.clientY <= t.bottom;
+        overTrashRef.current = Boolean(over);
+        setTrash(over ? 'over' : 'show');
+        const { start, rect } = drag;
+        const x = clamp(start.x + dx, start.x + EDGE - rect.left, start.x + window.innerWidth - EDGE - rect.right);
+        const y = clamp(start.y + dy, start.y + EDGE - rect.top, start.y + window.innerHeight - EDGE - rect.bottom);
+        (drag.kind === 'buddy' ? setBuddy : setFab)({ x, y });
+    }
+
+    function endFabDrag() {
+        const drag = fabDragRef.current;
+        if (!drag) return;
+        fabDragRef.current = null;
+        fabMovedRef.current = drag.moved;
+        const dropped = overTrashRef.current;
+        overTrashRef.current = false;
+        setTrash(null);
+        if (dropped) {
+            if (drag.kind === 'buddy') hideBuddy(drag.start);
+            else hideWidget(drag.start);
+            return;
+        }
+        if (drag.moved) {
+            const [setter, key] = drag.kind === 'buddy' ? [setBuddy, BUDDY_KEY] : [setFab, FAB_KEY];
+            setter(pos => {
+                savePos(key, pos);
+                return pos;
+            });
+        }
+    }
+
+    // 쓰레기통에 놓으면 숨기고, 잠깐 되돌리기 안내를 띄운다
+    function hideWidget(prevFab) {
+        setFab(prevFab); // 끌기 전 자리로 돌려 두어, 되돌리면 원래 자리에 나타나게 한다
+        setOpen(false);
+        setHidden(true);
+        setUndo(true);
+    }
+
+    // 전신 너구리만 쓰레기통에 넣으면 너구리만 숨긴다 (도움말 버튼은 그대로)
+    function hideBuddy(prevBuddy) {
+        setBuddy(prevBuddy);
+        setBuddyHidden(true);
+        setUndo(true);
+    }
+
+    function restoreWidget() {
+        setHidden(false);
+        setBuddyHidden(false);
+        setUndo(false);
+    }
+
+    // 다른 메뉴로 이동하면 숨겼던 프구리를 다시 보여 준다
+    useEffect(() => {
+        setHidden(false);
+        setBuddyHidden(false);
+        setUndo(false);
+    }, [location.pathname]);
+
+    // 처음 열 때·다시 나타날 때 저장된 위치가 화면 밖이면 (창 크기가 바뀐 경우 등) 제자리로 돌린다
+    useLayoutEffect(() => {
+        if (hidden || narrow) return;
+        const r = rootRef.current?.getBoundingClientRect();
+        if (r && (r.left < 0 || r.top < 0 || r.right > window.innerWidth || r.bottom > window.innerHeight)) {
+            saveFab({ x: 0, y: 0 });
+            setFab({ x: 0, y: 0 });
+        }
+        const b = buddyRef.current?.getBoundingClientRect();
+        if (b && (b.left < 0 || b.top < 0 || b.right > window.innerWidth || b.bottom > window.innerHeight)) {
+            savePos(BUDDY_KEY, { x: 0, y: 0 });
+            setBuddy({ x: 0, y: 0 });
+        }
+    }, [hidden, narrow, open]);
+
+    useEffect(() => {
+        if (!undo) return undefined;
+        const timer = setTimeout(() => setUndo(false), UNDO_MS);
+        return () => clearTimeout(timer);
+    }, [undo]);
+
+    const buddyHandlers = {
+        onPointerDown: e => startFabDrag(e, 'buddy'),
+        onPointerMove: onFabDrag,
+        onPointerUp: endFabDrag,
+        onPointerCancel: endFabDrag,
+    };
+
+    const fabHandlers = {
+        onPointerDown: e => startFabDrag(e, 'fab'),
+        onPointerMove: onFabDrag,
+        onPointerUp: endFabDrag,
+        onPointerCancel: endFabDrag,
+    };
 
     // 헤더(옮기기)나 왼쪽 위 모서리(크기)를 누르면 시작
     function startDrag(e, mode) {
@@ -224,9 +436,10 @@ export default function ChatbotWidget({ role }) {
             setPanel(p => ({ ...p, x, y }));
         } else {
             // 오른쪽 아래는 고정, 왼쪽 위로 끌수록 커진다
-            const w = clamp(start.w - dx, PANEL_MIN.w, rect.right - EDGE);
-            const h = clamp(start.h - dy, PANEL_MIN.h, rect.bottom - EDGE);
-            setPanel(p => ({ ...p, w, h }));
+            // resize-x: 왼쪽 가장자리(폭만) / resize-y: 위쪽 가장자리(높이만) / resize: 모서리(둘 다)
+            const w = drag.mode === 'resize-y' ? start.w : clamp(start.w - dx, PANEL_MIN.w, rect.right - EDGE);
+            const h = drag.mode === 'resize-x' ? start.h : clamp(start.h - dy, PANEL_MIN.h, rect.bottom - EDGE);
+            setPanel(p => ({ ...p, w, h, big: false }));
         }
     }
 
@@ -239,10 +452,35 @@ export default function ChatbotWidget({ role }) {
         });
     }
 
-    // 헤더를 두 번 누르면 원래 자리·크기로
+    // 헤더를 두 번 누르면 대화창과 너구리 모두 원래 자리·크기로
     function resetPanel(e) {
         if (e.target.closest('button')) return;
         const next = { x: 0, y: 0, w: null, h: null };
+        savePanel(next);
+        setPanel(next);
+        saveFab({ x: 0, y: 0 });
+        setFab({ x: 0, y: 0 });
+        savePos(BUDDY_KEY, { x: 0, y: 0 });
+        setBuddy({ x: 0, y: 0 });
+    }
+
+    const buddyStyle = narrow || (!buddy.x && !buddy.y) ? undefined : { transform: `translate(${buddy.x}px, ${buddy.y}px)` };
+
+    const rootStyle = narrow || (!fab.x && !fab.y) ? undefined : { transform: `translate(${fab.x}px, ${fab.y}px)` };
+
+    // 헤더 버튼: 크게 보기 ↔ 원래 크기
+    const BIG = { w: 560, h: 760 };
+    const isBig = Boolean(panel.big);
+    function toggleSize() {
+        const rect = panelRef.current?.getBoundingClientRect();
+        const next = isBig
+            ? { ...panel, w: null, h: null, big: false }
+            : {
+                ...panel,
+                w: Math.min(BIG.w, (rect?.right ?? window.innerWidth) - EDGE),
+                h: Math.min(BIG.h, (rect?.bottom ?? window.innerHeight) - EDGE),
+                big: true,
+            };
         savePanel(next);
         setPanel(next);
     }
@@ -295,7 +533,41 @@ export default function ChatbotWidget({ role }) {
     }
 
     return (
-        <div className="cb">
+        <>
+        {/* 쓰레기통은 위젯 밖에 둔다 (위젯이 옮겨져 transform 이 걸려도 화면 기준으로 고정되게) */}
+        {trash && (
+            <div ref={trashRef} className={`cb-trash${trash === 'over' ? ' cb-trash-over' : ''}`} aria-hidden="true">
+                <TrashIcon />
+                <span className="cb-trash-label">놓으면 쏙 숨어요</span>
+            </div>
+        )}
+        {(hidden || buddyHidden) && undo && (
+            <div className="cb-undo" role="status">
+                {buddyHidden && !hidden ? '너구리를 숨겼어요.' : '프구리를 숨겼어요.'} 새로고침하거나 다른 메뉴로 가면 다시 나타나요.
+                <button type="button" onClick={restoreWidget}>되돌리기</button>
+            </div>
+        )}
+        {/* 전신 너구리: 도움말 버튼과 따로 움직이도록 위젯 묶음 밖에 둔다. 항상 보이고, 말풍선만 탭마다 한 번 잠깐 뜬다 */}
+            {!hidden && !open && !buddyHidden && (
+                <div className="cb-teaser cb-buddy" ref={buddyRef} style={buddyStyle}>
+                    <button type="button" className="cb-teaser-raccoon" onClick={toggle} aria-label="프구리에게 물어보기" title="끌어서 옮기기" {...buddyHandlers}>
+                        <img src={raccoonFull} alt="" />
+                    </button>
+                    {teaser && (
+                        <div className="cb-teaser-bubble">
+                            <button type="button" className="cb-teaser-close" onClick={hideTeaser} aria-label="말풍선 닫기">✕</button>
+                            <button type="button" className="cb-teaser-body" onClick={toggle}>
+                                <b>프구리 안내봇</b>
+                                <span>{text.teaser}</span>
+                                <small className="cb-teaser-tip">꾹 눌러 쓰레기통으로 끌면 숨길 수 있어요</small>
+                            </button>
+                        </div>
+                    )}
+                </div>
+            )}
+
+        {!hidden && (
+        <div className="cb" ref={rootRef} style={rootStyle}>
             {open && (
                 <section className="cb-panel" role="dialog" aria-label="프구리" ref={panelRef} style={panelStyle}>
                     <div
@@ -307,6 +579,17 @@ export default function ChatbotWidget({ role }) {
                         onPointerUp={endDrag}
                         onPointerCancel={endDrag}
                     />
+                    {['x', 'y'].map(axis => (
+                        <div
+                            key={axis}
+                            className={`cb-edge cb-edge-${axis}`}
+                            aria-hidden="true"
+                            onPointerDown={e => startDrag(e, `resize-${axis}`)}
+                            onPointerMove={onDrag}
+                            onPointerUp={endDrag}
+                            onPointerCancel={endDrag}
+                        />
+                    ))}
                     <header
                         className="cb-head"
                         title="끌어서 옮기기 · 두 번 누르면 원래 자리로"
@@ -323,6 +606,11 @@ export default function ChatbotWidget({ role }) {
                             <span className="cb-sub">{text.sub}</span>
                         </div>
                         <div className="cb-head-actions">
+                            {!narrow && (
+                                <button type="button" onClick={toggleSize} aria-label={isBig ? '원래 크기' : '크게 보기'} title={isBig ? '원래 크기' : '크게 보기'}>
+                                    {isBig ? '⤡' : '⤢'}
+                                </button>
+                            )}
                             <button type="button" onClick={reset} aria-label="새 대화" title="새 대화">↺</button>
                             <button type="button" onClick={() => setOpen(false)} aria-label="닫기" title="닫기">✕</button>
                         </div>
@@ -391,25 +679,12 @@ export default function ChatbotWidget({ role }) {
                 </section>
             )}
 
-            {!open && teaser && (
-                <div className="cb-teaser">
-                    <button type="button" className="cb-teaser-raccoon" onClick={toggle} aria-label="프구리에게 물어보기">
-                        <img src={raccoonFull} alt="" />
-                    </button>
-                    <div className="cb-teaser-bubble">
-                        <button type="button" className="cb-teaser-close" onClick={hideTeaser} aria-label="말풍선 닫기">✕</button>
-                        <button type="button" className="cb-teaser-body" onClick={toggle}>
-                            <b>프구리</b>
-                            <span>{text.teaser}</span>
-                        </button>
-                    </div>
-                </div>
-            )}
-
-            <button type="button" className="cb-fab" onClick={toggle} aria-expanded={open}>
+            <button type="button" className="cb-fab" onClick={toggle} aria-expanded={open} title="끌어서 옮기기" {...fabHandlers}>
                 <img src={raccoonFace} alt="" />
                 {open ? '도움말 닫기' : '도움말'}
             </button>
         </div>
+        )}
+        </>
     );
 }

@@ -13,6 +13,12 @@
   --bg: #f7f9fb;
   --card: #ffffff;
   --green: #137a48;
+  /* 매칭률 색 (api.js rateLevel) */
+  --rate-top: #e0a100;
+  --rate-good: #137a48;
+  --rate-fair: #0873b0;
+  --rate-weak: #b45309;
+  --rate-low: #b4234a;
   --green-weak: #e3f6ec;
   --yellow: #8a5a00;
   --yellow-weak: #fdf1d3;
@@ -130,9 +136,11 @@ h1, h2, h3, h4 { margin: 0; }
 .rate { font-weight: 700; }
 .rate.big { font-size: 65px; line-height: 1.3; }
 .rate.mid { font-size: 26px; }
-.rate.hi { color: var(--blue); }
-.rate.ok { color: var(--green); }
-.rate.mid-c { color: var(--yellow); }
+.rate-top { color: var(--rate-top); }
+.rate-good { color: var(--rate-good); }
+.rate-fair { color: var(--rate-fair); }
+.rate-weak { color: var(--rate-weak); }
+.rate-low { color: var(--rate-low); }
 .rate-box { text-align: center; padding: 20px 0 8px; }
 
 .list-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
@@ -822,8 +830,15 @@ body:has(.personal-shell) {
 .pf-picked span { display: inline-flex; align-items: center; gap: 6px; background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px 3px 4px; font-size: 12px; color: #4f5c69; }
 .pf-picked span i { font-style: normal; background: #eef2f6; color: #4f5c69; border-radius: 999px; padding: 1px 7px; font-size: 10px; font-weight: 700; }
 .pf-recs { display: flex; flex-direction: column; gap: 14px; margin-top: 20px; }
-.pf-rec { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 20px; display: flex; flex-wrap: wrap; gap: 16px 20px; align-items: center; animation: pf-rise .48s cubic-bezier(.2, .7, .2, 1) both; animation-delay: calc(var(--i, 0) * 90ms); }
-.pf-rec.best { border: 2px solid #0873b0; padding: 19px; }
+/* 테두리 색(--rec-line)은 매칭률 막대와 같은 색 */
+.pf-rec { background: #fff; border: 2px solid var(--rec-line, var(--line)); border-radius: 14px; padding: 19px; display: flex; flex-wrap: wrap; gap: 16px 20px; align-items: center; animation: pf-rise .48s cubic-bezier(.2, .7, .2, 1) both; animation-delay: calc(var(--i, 0) * 90ms); }
+/* 매칭률 100%: 금빛 테두리 + 폭죽 (Recommend.jsx Fireworks) */
+.pf-rec.perfect { position: relative; border-color: transparent; background: linear-gradient(#fff, #fff) padding-box, linear-gradient(110deg, #ffc400, #ffe75c 25%, #ffcd1a 50%, #fff08a 75%, #ffc400) border-box; box-shadow: 0 0 0 3px rgba(255, 214, 51, .28), 0 8px 24px rgba(255, 196, 0, .24); }
+.pf-rec.perfect .meter > div > div { background: linear-gradient(90deg, #ffc400, #ffe75c); }
+.pf-fireworks { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.pf-fireworks i { position: absolute; width: 7px; height: 7px; border-radius: 50%; opacity: 0; animation: pf-spark 1.1s cubic-bezier(.1, .7, .3, 1) both; animation-delay: calc(var(--i, 0) * 90ms + 400ms + var(--at)); }
+@keyframes pf-spark { 0% { opacity: 0; transform: scale(.4); } 12% { opacity: 1; } 65% { opacity: 1; transform: translate(var(--dx), var(--dy)) scale(1); } 100% { opacity: 0; transform: translate(var(--dx), calc(var(--dy) + 26px)) scale(.3); } }
+@media (prefers-reduced-motion: reduce) { .pf-fireworks { display: none; } }
 .pf-rec .info { flex: 1 1 220px; min-width: 0; }
 .pf-rec .org { font-size: 12px; color: #5f6c79; display: flex; gap: 6px; align-items: center; }
 .pf-rec .title { font-size: 17px; font-weight: 700; color: var(--ink); }

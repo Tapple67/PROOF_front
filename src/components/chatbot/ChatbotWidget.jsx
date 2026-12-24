@@ -357,9 +357,10 @@ export default function ChatbotWidget({ role }) {
         setUndo(true);
     }
 
-    // 전신 너구리만 쓰레기통에 넣으면 너구리만 숨긴다 (도움말 버튼은 그대로)
+    // 전신 너구리의 X를 누르거나 쓰레기통에 넣으면 너구리만 숨긴다 (도움말 버튼은 그대로)
     function hideBuddy(prevBuddy) {
         setBuddy(prevBuddy);
+        setTeaser(false);
         setBuddyHidden(true);
         setUndo(true);
     }
@@ -370,10 +371,9 @@ export default function ChatbotWidget({ role }) {
         setUndo(false);
     }
 
-    // 다른 메뉴로 이동하면 숨겼던 프구리를 다시 보여 준다
+    // 다른 메뉴로 이동하면 숨겼던 도움말 버튼을 다시 보여 준다 (전신 너구리는 새로고침할 때까지 숨겨 둔다)
     useEffect(() => {
         setHidden(false);
-        setBuddyHidden(false);
         setUndo(false);
     }, [location.pathname]);
 
@@ -543,7 +543,7 @@ export default function ChatbotWidget({ role }) {
         )}
         {(hidden || buddyHidden) && undo && (
             <div className="cb-undo" role="status">
-                {buddyHidden && !hidden ? '너구리를 숨겼어요.' : '프구리를 숨겼어요.'} 새로고침하거나 다른 메뉴로 가면 다시 나타나요.
+                {hidden ? '프구리를 숨겼어요. 새로고침하거나 다른 메뉴로 가면 다시 나타나요.' : '너구리를 숨겼어요. 새로고침하면 다시 나타나요.'}
                 <button type="button" onClick={restoreWidget}>되돌리기</button>
             </div>
         )}
@@ -553,13 +553,14 @@ export default function ChatbotWidget({ role }) {
                     <button type="button" className="cb-teaser-raccoon" onClick={toggle} aria-label="프구리에게 물어보기" title="끌어서 옮기기" {...buddyHandlers}>
                         <img src={raccoonFull} alt="" />
                     </button>
+                    <button type="button" className="cb-buddy-close" onClick={() => hideBuddy(buddy)} aria-label="너구리 숨기기" title="숨기기">✕</button>
                     {teaser && (
                         <div className="cb-teaser-bubble">
                             <button type="button" className="cb-teaser-close" onClick={hideTeaser} aria-label="말풍선 닫기">✕</button>
                             <button type="button" className="cb-teaser-body" onClick={toggle}>
                                 <b>프구리 안내봇</b>
                                 <span>{text.teaser}</span>
-                                <small className="cb-teaser-tip">꾹 눌러 쓰레기통으로 끌면 숨길 수 있어요</small>
+                                <small className="cb-teaser-tip">너구리 옆 ✕를 누르면 숨길 수 있어요</small>
                             </button>
                         </div>
                     )}

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { getApplicationDetail, getPostingApplications, rateClass, readRegCert, setApplicationStatus, signUpCompany, verifyBusiness } from '../../api/api';
+import { getApplicationDetail, getPostingApplications, rateClass, rateColor, readRegCert, setApplicationStatus, signUpCompany, verifyBusiness } from '../../api/api';
 import { closePosting, createPosting, deletePosting, extractPosting, getCompanyPosting, getCompanyPostings, updatePosting } from '../../api/postingApi';
 import { EvidenceList } from '../../components/Evidence';
 import PolicyAgreement from '../../components/PolicyAgreement';
@@ -1297,7 +1297,7 @@ export function Applicants() {
                                         <b className={`rate ${rateClass(app.matchRate)}`}>
                                             {app.matchRate != null ? `${Math.round(app.matchRate)}%` : '-'}
                                         </b>
-                                        <span className="cp-meter"><span style={{ width: `${app.matchRate ?? 0}%` }} /></span>
+                                        <span className="cp-meter"><span style={{ width: `${app.matchRate ?? 0}%`, background: rateColor(app.matchRate) }} /></span>
                                     </span>
                                     <span>
                                         {app.matched != null && app.evaluated != null

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { submitApplication } from '../../api/api';
+import { rateColor, submitApplication } from '../../api/api';
 import { MessageSlot, StableLabel } from '../../components/ui';
 
 // 제출할 매칭 결과를 확인하고 동의한 뒤 공고에 지원한다.
@@ -58,7 +58,7 @@ export default function ApplyDialog({ posting, comparison, onClose }) {
                         <b>{posting.title || '-'}</b>
                     </div>
                     <div className="pd-dialog-rate">
-                        <b>{rate}</b>
+                        <b style={{ color: rateColor(comparison.matchRate) }}>{rate}</b>
                         <small>충족 {count(comparison.matchedCount)} / 평가 {count(comparison.evaluatedCount)}</small>
                     </div>
                 </div>

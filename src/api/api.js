@@ -300,8 +300,16 @@ export const VERDICT = {
 export const kindClass = (kind) =>
     (kind === 'REQUIRED' ? 'b-blue' : kind === 'TALENT' ? 'b-purple' : 'b-gray');
 
-export const rateClass = (rate) =>
-    (rate == null ? 'muted' : rate >= 75 ? 'ok' : rate >= 65 ? 'hi' : 'mid-c');
+// 매칭률 색 단계 — 모든 화면이 이 기준을 함께 쓴다 (색은 styles.css의 --rate-*)
+// 100 금색 · 80~99 초록 · 60~79 파랑 · 40~59 주황 · 40 미만 빨강
+const rateLevel = (rate) => {
+    const value = Math.round(Number(rate));
+    return value >= 100 ? 'top' : value >= 80 ? 'good' : value >= 60 ? 'fair' : value >= 40 ? 'weak' : 'low';
+};
+
+export const rateClass = (rate) => (rate == null ? 'muted' : `rate-${rateLevel(rate)}`);
+
+export const rateColor = (rate) => (rate == null ? 'var(--ink-3)' : `var(--rate-${rateLevel(rate)})`);
 
 export const reqOf = (id) =>
     db.requirements.find(requirement => requirement.requirementId === id);

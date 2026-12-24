@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { recommendPostings } from '../../api/analysisApi';
+import { rateColor } from '../../api/api';
 import { CardHead, OrgIcon, loginName } from '../../components/ui';
 import { PublishedPostings, defaultSelection, loadOptions } from './Recommend';
 
@@ -9,8 +10,6 @@ import { PublishedPostings, defaultSelection, loadOptions } from './Recommend';
 const CACHE_PREFIX = 'proof.homeRecs:';
 // 같은 요청이 동시에 두 번 나가지 않게 진행 중인 요청을 함께 쓴다 (개발 모드는 화면을 두 번 그린다)
 const inFlight = new Map();
-
-const rateColor = rate => (rate == null ? 'var(--ink-3)' : rate >= 75 ? 'var(--green)' : rate >= 65 ? '#0873b0' : '#7a4f00');
 
 async function loadHomeRecommendations() {
     const options = await loadOptions();

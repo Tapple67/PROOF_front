@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { getDocument, getDocuments } from '../../api/api';
+import { getDocument, getDocuments, rateColor } from '../../api/api';
 import { recommendPostings } from '../../api/analysisApi';
 import { getPostings } from '../../api/postingApi';
 import { OrgIcon } from '../../components/ui';
@@ -360,17 +360,45 @@ function Waiting() {
     );
 }
 
-const rateColor = rate => (rate == null ? '#9aa6b2' : rate >= 75 ? 'var(--green)' : rate >= 65 ? '#0873b0' : '#7a4f00');
-const barColor = rate => (rate >= 75 ? 'var(--green)' : rate >= 65 ? '#0873b0' : '#b07800');
+// 매칭률 100% 공고에 한 번 터지는 폭죽 — 터지는 자리(카드 안 위치 %)와 시작 시간(초)
+const BURSTS = [{ x: 14, y: 30, at: 0 }, { x: 84, y: 24, at: 0.35 }, { x: 50, y: 12, at: 0.7 }];
+const SPARKS = 16;
+const SPARK_COLORS = ['#f2b90c', '#ffd95a', '#0873b0', '#2bb673', '#f0607f'];
+
+function Fireworks() {
+    return (
+        <span className="pf-fireworks" aria-hidden="true">
+            {BURSTS.map(burst => Array.from({ length: SPARKS }, (_, i) => {
+                const angle = (i / SPARKS) * Math.PI * 2;
+                const reach = i % 2 ? 62 : 92;
+                return (
+                    <i
+                        key={`${burst.x}-${i}`}
+                        style={{
+                            left: `${burst.x}%`,
+                            top: `${burst.y}%`,
+                            background: SPARK_COLORS[i % SPARK_COLORS.length],
+                            '--dx': `${Math.round(Math.cos(angle) * reach)}px`,
+                            '--dy': `${Math.round(Math.sin(angle) * reach)}px`,
+                            '--at': `${burst.at}s`,
+                        }}
+                    />
+                );
+            }))}
+        </span>
+    );
+}
 
 function RecommendCard({ posting, index, versionIds }) {
     const organization = posting.orgName || '기업';
     const detailPath = '/p/postings/' + posting.postingId;
     const rate = posting.matchRate == null ? null : Math.round(Number(posting.matchRate));
     const best = index === 0 && rate != null;
+    const perfect = rate === 100;
 
     return (
-        <article className={`pf-rec${best ? ' best' : ''}`} style={{ '--i': index }}>
+        <article className={`pf-rec${best ? ' best' : ''}${perfect ? ' perfect' : ''}`} style={{ '--i': index, '--rec-line': rate == null ? undefined : rateColor(rate) }}>
+            {perfect && <Fireworks />}
             <OrgIcon name={organization} color={best ? 'var(--navy)' : '#0873b0'} />
             <div className="info">
                 <div className="org">
@@ -383,7 +411,7 @@ function RecommendCard({ posting, index, versionIds }) {
                 ) : (
                     <div className="meter">
                         <div role="img" aria-label={`충족 ${posting.matchedCount}, 평가 ${posting.evaluatedCount}`}>
-                            <div style={{ width: `${rate}%`, background: barColor(rate) }} />
+                            <div style={{ width: `${rate}%`, background: perfect ? undefined : rateColor(rate) }} />
                         </div>
                         충족 {posting.matchedCount} / 평가 {posting.evaluatedCount}
                     </div>

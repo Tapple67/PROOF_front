@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { getApplicationSummary, getChurnRisks, getCompanies, getCompanyRegCert, getPushSummary, getReports, handleReport, reviewCompany, runChurnScore, sendAdminPush } from '../../api/api';
+import { decideChurnModel, getApplicationSummary, getChurnModels, getChurnRisks, getCompanies, getCompanyRegCert, getPushSummary, getReports, handleReport, reviewCompany, runChurnScore, sendAdminPush } from '../../api/api';
 import { getPostingPage } from '../../api/postingApi';
 import { MessageSlot, PageHead, StableLabel, useToast } from '../../components/ui';
 import './admin.css';
@@ -311,7 +311,7 @@ export function Reports() {
       {toast}
     </>);
 }
-// 이탈 위험 회원 — 매일 15:10 채점 결과 (행동 로그 → 특징 6개 → 모델). 점수는 확률이 아니라 순서로만 본다
+// 이탈 위험 회원 — 매일 15:10 채점 결과 (행동 로그 → 특징 8개 → 모델). 점수는 확률이 아니라 순서로만 본다
 const topPct = (rank) => `상위 ${Math.max(1, Math.round((1 - rank) * 100))}%`;
 export function ChurnRisks() {
     const [date, setDate] = useState('');
@@ -349,7 +349,7 @@ export function ChurnRisks() {
         <div className="adm-stats" style={{ marginBottom: 16 }}>
           <div className="adm-stat"><span className="adm-stat-label">채점한 회원</span><b className={`adm-stat-num ${users.length ? '' : 'none'}`}>{users.length}</b><span className="adm-stat-sub">{data.scoredOn ? `${data.scoredOn} 기준` : '아직 채점 기록이 없어요'}</span></div>
           <div className="adm-stat"><span className="adm-stat-label">위험 상위 10%</span><b className={`adm-stat-num ${risky.length ? 'danger' : 'none'}`}>{risky.length}</b><span className="adm-stat-sub">이탈 방지 푸시 대상</span></div>
-          <div className="adm-stat"><span className="adm-stat-label">푸시 보냄</span><b className="adm-stat-num">{users.filter(u => u.pushedAt).length}</b><span className="adm-stat-sub">같은 회원에게는 7일에 한 번</span></div>
+          <div className="adm-stat"><span className="adm-stat-label">푸시 보냄</span><b className="adm-stat-num">{users.filter(u => u.pushedAt).length}</b><span className="adm-stat-sub">같은 회원에게는 5일에 한 번</span></div>
         </div>
         <div className="pf-card">
           {users.length === 0 ? <p className="adm-empty">채점한 회원이 없어요. 회원 행동 로그가 쌓이면 다음 채점부터 보여요.</p> : (
@@ -360,12 +360,51 @@ export function ChurnRisks() {
                 <td><span className={`badge ${u.riskRank > 0.9 ? 'b-red' : u.riskRank > 0.7 ? 'b-yellow' : 'b-gray'}`}>{topPct(u.riskRank)}</span></td>
                 <td className="small">{u.score.toFixed(3)}</td>
                 <td className="small">{u.reasons.length ? u.reasons.join(' · ') : '-'}</td>
-                <td className="small muted">{u.pushedAt ?? '-'}</td>
+                <td className="small muted">{u.pushedAt ?? (u.held ? '효과 비교용으로 안 보냄' : '-')}</td>
               </tr>))}</tbody></table>)}
         </div>
       </>)}
+      <ChurnModels show={show}/>
       {toast}
     </>);
+}
+
+// 이탈 모델 — 2주마다 재학습. 처음 3번은 관리자가 확인해야 바뀌고, 그 뒤에는 더 나은 모델로 자동 교체
+const MODEL_STATUS = { PENDING: ['확인 대기', 'b-yellow'], ACTIVE: ['쓰는 중', 'b-green'], RETIRED: ['이전 모델', 'b-gray'], REJECTED: ['쓰지 않음', 'b-gray'], SUPERSEDED: ['새 모델로 대체', 'b-gray'] };
+function ChurnModels({ show }) {
+    const [data, error, reload] = useApi(() => getChurnModels(), []);
+    const [busy, setBusy] = useState(false);
+    const decide = async (m, action) => {
+        const what = action === 'reject' ? '쓰지 않을까요?' : m.status === 'PENDING' ? '지금부터 쓸까요?' : '다시 쓸까요?';
+        if (!window.confirm(`v${m.version} 모델을 ${what}`))
+            return;
+        setBusy(true);
+        try {
+            await decideChurnModel(m.version, action);
+            show(action === 'reject' ? '쓰지 않기로 했어요' : '다음 채점부터 이 모델을 써요');
+        } catch (e) {
+            show(e.message);
+        } finally {
+            setBusy(false);
+            reload();
+        }
+    };
+    return (<section className="pf-card" style={{ marginTop: 16 }} aria-label="이탈 모델">
+      <div className="adm-card-head"><h2>이탈 모델</h2><span className="small muted">2주마다 새 로그로 다시 배우고, 더 나을 때만 바꿔요</span></div>
+      {error ? <LoadError error={error}/> : !data ? null : data.length === 0 ? <p className="adm-empty">아직 재학습 전이에요. 처음 모델로 채점하고 있어요.</p> : (
+        <table className="table"><thead><tr><th>모델</th><th>상태</th><th>우리 로그 비중</th><th>시험 점수 (그때 쓰던 모델)</th><th>만든 시각</th><th></th></tr></thead>
+          <tbody>{data.map(m => (<tr key={m.version}>
+            <td><b>v{m.version}</b></td>
+            <td><span className={`badge ${MODEL_STATUS[m.status]?.[1] ?? 'b-gray'}`}>{MODEL_STATUS[m.status]?.[0] ?? m.status}</span></td>
+            <td className="small">{Math.round(m.ownShare * 100)}%</td>
+            <td className="small">{m.metrics ? `${m.metrics.auc.toFixed(3)} (${m.metrics.now_auc.toFixed(3)})` : '-'}</td>
+            <td className="small muted">{m.createdAt}</td>
+            <td><div className="row" style={{ gap: 6 }}>
+              {['PENDING', 'RETIRED'].includes(m.status) && <button type="button" className="btn sm" disabled={busy} onClick={() => decide(m, 'activate')}>{m.status === 'PENDING' ? '이 모델 쓰기' : '되돌리기'}</button>}
+              {m.status === 'PENDING' && <button type="button" className="btn sm" disabled={busy} onClick={() => decide(m, 'reject')}>쓰지 않기</button>}
+            </div></td>
+          </tr>))}</tbody></table>)}
+    </section>);
 }
 
 // 푸시 보내기 — 받는 사람(전체 · 이탈 위험 회원 · 고른 회원) · 제목 · 본문

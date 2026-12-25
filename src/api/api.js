@@ -253,12 +253,18 @@ export const handleReport = (reportId, { status, handleNote, hideTarget }) =>
 
 /**
  * 관리자: 이탈 위험 회원 목록 — { date(yyyy-MM-dd, 없으면 가장 최근 채점일), limit(기본 50) }
- * → { scoredOn, users: [{ userId, name, score(0~1, 순서용), riskRank(0~1, 1이 가장 위험), reasons[], pushedAt }] }
+ * → { scoredOn, users: [{ userId, name, score(0~1, 순서용), riskRank(0~1, 1이 가장 위험), reasons[], pushedAt, held(일부러 안 보냄) }] }
  */
 export const getChurnRisks = (params) => request(`/api/v1/admin/churn/risks${query(params)}`);
 
-/** 관리자: 이탈 채점 지금 실행 → { scoredOn, modelVersion, scored, risky, pushed, alreadyPushed, noToken, sent } */
+/** 관리자: 이탈 채점 지금 실행 → { scoredOn, modelVersion, scored, risky, pushed, alreadyPushed, held, noToken, sent } */
 export const runChurnScore = () => request('/api/v1/admin/churn/score', { method: 'POST' });
+
+/** 관리자: 이탈 모델 목록 (새것부터) → [{ version, status: PENDING|ACTIVE|RETIRED|REJECTED|SUPERSEDED, ownShare(0~1), metrics: { auc, now_auc, why }|null, createdAt, decidedAt }] */
+export const getChurnModels = () => request('/api/v1/admin/churn/models');
+
+/** 관리자: 이탈 모델 쓰기(승인 · 되돌리기) 'activate' 또는 쓰지 않기 'reject' → 바뀐 목록 */
+export const decideChurnModel = (version, action) => request(`/api/v1/admin/churn/models/${version}/${action}`, { method: 'POST' });
 
 /** 관리자: 대시보드 전체 지원 수 → { total } */
 export const getApplicationSummary = () => request('/api/v1/admin/applications/summary');

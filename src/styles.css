@@ -771,24 +771,47 @@ body:has(.personal-shell) {
 .pf-bar > div { height: 100%; width: 40%; background: #0873b0; border-radius: 3px; animation: pf-ind 1.2s ease-in-out infinite; }
 @keyframes pf-ind { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
 
-/* 자료 카드 */
-.pf-docs { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
-.pf-doc { border: 1px solid var(--line); border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
-.pf-doc.on { border: 2px solid #0873b0; padding: 17px; }
-.pf-doc .top { display: flex; justify-content: space-between; gap: 8px; }
-.pf-doc .meta { color: #5f6c79; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pf-doc .acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: auto; }
-.pf-doc .acts .btn { min-height: 36px; }
+/* 내 자료: 왼쪽 목록 · 오른쪽 상세 */
+.pf-lib { display: grid; grid-template-columns: 300px minmax(0, 1fr); height: 440px; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.pf-lib .side { min-height: 0; display: flex; flex-direction: column; border-right: 1px solid var(--line); }
+.pf-lib .tabs { flex-shrink: 0; margin: 0; padding: 0 22px; justify-content: space-between; border-bottom: 1px solid var(--line); }
+.pf-lib .tabs button { min-height: 44px; padding: 0 2px; border: 0; border-bottom: 2px solid transparent; background: none; color: #5f6c79; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.pf-lib .tabs button[aria-pressed="true"] { border-color: var(--navy); color: var(--navy); }
+.pf-lib .tabs span { font-weight: 500; }
+.pf-lib .list { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; }
+.pf-lib .list button { width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: inherit; text-align: left; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pf-lib .list button:hover { background: #f4f9fd; }
+.pf-lib .list button[aria-pressed="true"] { background: var(--blue-weak); }
+.pf-lib .list b, .pf-lib .file { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-lib .side button:focus-visible { outline: 2px solid #0873b0; outline-offset: -2px; }
+.pf-lib .detail { min-width: 0; overflow-y: auto; padding: 24px 32px; }
+.pf-lib .title { display: flex; align-items: center; gap: 10px; color: var(--navy); }
+.pf-lib .title svg { flex-shrink: 0; }
+.pf-lib .title h2 { min-width: 0; font-size: 20px; overflow-wrap: anywhere; }
+.pf-lib .meta { min-height: 21px; margin: 6px 0 20px; color: #5f6c79; overflow-wrap: anywhere; }
+.pf-lib .fail { margin: 0 0 20px; color: var(--red); }
+.pf-lib .vhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin-bottom: 10px; }
+.pf-lib .vhead h3 { font-size: 15px; color: var(--navy); }
+.pf-lib .versions { min-height: 45px; margin: 0; padding: 0; list-style: none; border-bottom: 1px solid var(--line); }
+.pf-lib .versions li { display: flex; align-items: center; gap: 14px; min-height: 44px; border-top: 1px solid var(--line); font-size: 13px; }
+.pf-lib .versions b { min-width: 24px; }
+.pf-lib .versions .file { flex: 1; min-width: 0; }
+.pf-lib .versions .date { color: #5f6c79; white-space: nowrap; }
+.pf-lib .detail .pf-link { min-height: 44px; white-space: nowrap; }
+.pf-lib .acts { display: flex; gap: 18px; margin-top: 12px; }
+.pf-lib .empty { align-self: center; }
+.pf-state { font-size: 13px; font-weight: 700; white-space: nowrap; }
+@media (max-width: 760px) {
+  .pf-lib { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .pf-lib .side { border-right: 0; border-bottom: 1px solid var(--line); }
+  .pf-lib .list { max-height: 240px; }
+  .pf-lib .detail { padding: 20px 16px; }
+}
 .pf-filter .btn { min-height: 36px; }
 .pf-filter .btn[aria-pressed="true"] { background: var(--navy); border-color: var(--navy); color: #fff; }
-.pf-versions { background: var(--bg); border-radius: 12px; padding: 18px; margin-top: 16px; }
-.pf-vt-wrap { overflow-x: auto; background: #fff; border: 1px solid var(--line); border-radius: 10px; margin-top: 12px; }
-.pf-vt { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
-.pf-vt th { text-align: left; color: #5f6c79; font-size: 12px; padding: 10px 12px; border-bottom: 1px solid var(--line); background: var(--bg); }
-.pf-vt td { padding: 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
-.pf-vt tbody tr:last-child td { border-bottom: none; }
 .pf-link { border: 0; background: none; padding: 0; color: #0873b0; font-weight: 700; font-size: 13px; cursor: pointer; }
 .pf-link.danger { color: var(--red); }
+.pf-link.plain { color: var(--ink); }
 
 /* 공고 추천 단계 */
 .pf-steps { margin: 0 0 18px; padding: 0; list-style: none; display: flex; align-items: center; gap: 12px; }

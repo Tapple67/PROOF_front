@@ -16,6 +16,7 @@ import Bookmarks from './pages/personal/Bookmarks';
 import CoverLetter from './pages/personal/CoverLetter';
 import Documents from './pages/personal/Documents';
 import Home from './pages/personal/Home';
+import { InterviewHome, InterviewResult, InterviewRoom } from './pages/personal/Interview';
 import { PostingDetail } from './pages/personal/Posting';
 import Postings from './pages/personal/Postings';
 import { RecommendOutcome, RecommendProgress, RecommendResult } from './pages/personal/Recommend';
@@ -98,6 +99,9 @@ export default function App() {
                     <Route path="compare" element={<PendingScreen title="수정 전후 비교" />} />
                     <Route path="bookmarks" element={<Bookmarks />} />
                     <Route path="applications" element={<Applications />} />
+                    <Route path="interviews" element={<InterviewHome />} />
+                    <Route path="interviews/:interviewId" element={<InterviewRoom />} />
+                    <Route path="interviews/:interviewId/result" element={<InterviewResult />} />
                     <Route path="app" element={<AppDownload />} />
                 </Route>
 

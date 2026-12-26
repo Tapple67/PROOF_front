@@ -33,6 +33,7 @@ const PAGE_NAME = [
     [/^\/p\/bookmarks/, '관심 공고'],
     [/^\/p\/cover-letter/, '자소서 첨삭'],
     [/^\/p\/applications/, '지원 내역'],
+    [/^\/p\/interviews/, '모의 면접'],
     [/^\/c\/?$/, '채용 홈'],
     [/^\/c\/postings\/new/, '공고 등록'],
     [/^\/c\/applicants/, '지원자'],

@@ -31,6 +31,16 @@ body:has(.pf-ld) { min-width: 0; }
 .pf-ld .pf-ld-choice:hover { border-color: var(--blue); }
 .pf-ld .pf-ld-choice.pf-ld-main { background: var(--blue); border-color: var(--blue); color: #fff; }
 .pf-ld .pf-ld-choice.pf-ld-main:hover { background: var(--navy); border-color: var(--navy); }
+/* 소개 영상 칸 — 낮은 화면에서는 버튼과 함께 한눈에 들어오게 폭을 줄인다 */
+.pf-ld .pf-ld-video { width: max(min(100%,400px), min(100%, calc((100dvh - 500px) * 16 / 9))); aspect-ratio: 16 / 9; margin: 24px auto 0; border-radius: 14px; overflow: hidden; background: #e2f0fa; }
+.pf-ld .pf-ld-video iframe { display: block; width: 100%; height: 100%; border: 0; transform: scale(1.01); }
+.pf-ld .pf-ld-video button { position: relative; display: block; width: 100%; height: 100%; padding: 0; border: 0; border-radius: inherit; background: none; cursor: pointer; }
+.pf-ld .pf-ld-video button:focus-visible { outline-offset: -3px; }
+.pf-ld .pf-ld-video img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pf-ld .pf-ld-video-label { position: absolute; left: 12px; bottom: 12px; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px 0 12px; border-radius: 10px; background: var(--navy); color: #fff; font-size: 15px; font-weight: 700; white-space: nowrap; }
+.pf-ld .pf-ld-video button:hover .pf-ld-video-label { background: var(--blue); }
+.pf-ld .pf-ld-video-label svg { width: 20px; height: 20px; }
+.pf-ld .pf-ld-video-label small { font-size: 13px; font-weight: 400; }
 .pf-ld .pf-ld-ask-app { text-align: center; margin: 24px 0 12px; }
 .pf-ld .pf-ld-ask-foot { text-align: center; font-size: 14px; color: var(--ink-2); }
 .pf-ld .pf-ld-link { background: none; border: 0; padding: 10px 6px; text-decoration: underline; text-underline-offset: 3px; font-weight: 500; }

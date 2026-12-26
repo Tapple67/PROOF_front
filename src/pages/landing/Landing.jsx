@@ -127,6 +127,23 @@ const SLIDES = [
 const LAST = SLIDES.length - 1;
 
 // 처음 온 사람에게 회원인지 묻는 화면
+// 소개 영상 — 누르기 전에는 표지만 받고, 누르면 그 자리에서 재생한다 (영상은 public/intro.html 한 파일)
+function IntroVideo() {
+    const [playing, setPlaying] = useState(false);
+    return (
+        <div className="pf-ld-video">
+            {playing
+                ? <iframe src="/intro.html" title="프루프 소개 영상" allow="fullscreen" onLoad={(e) => e.currentTarget.focus()} />
+                : (
+                    <button type="button" onClick={() => setPlaying(true)}>
+                        <img src="/intro-poster.webp" alt="" width="1120" height="630" />
+                        <span className="pf-ld-video-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor" /></svg>소개 영상 보기<small>1분</small></span>
+                    </button>
+                )}
+        </div>
+    );
+}
+
 function Ask({ onNew }) {
     return (
         <section className="pf-ld-ask">
@@ -137,6 +154,7 @@ function Ask({ onNew }) {
                     <Link to="/login" className="pf-ld-choice">네, 회원이에요<small>로그인하기</small></Link>
                     <button type="button" className="pf-ld-choice pf-ld-main" onClick={onNew}>아니요, 처음이에요<small>이용 방법 보기</small></button>
                 </div>
+                <IntroVideo />
             </div>
             <div className="pf-ld-ask-app">
                 <a href={APP_FILE} download="proof.apk" className="pf-ld-btn">안드로이드 앱 내려받기</a>

@@ -32,8 +32,9 @@ const PERSONAL_MODES = [
             ['/p/cover-letter', '자소서 첨삭', 'pen'],
             ['/p/bookmarks', '관심 공고', 'bookmark'],
             ['/p/applications', '지원 내역', 'check'],
+            ['/p/interviews', '모의 면접', 'mic'],
         ],
-        match: ['/p/documents', '/p/space', '/p/cover-letter', '/p/bookmarks', '/p/applications'],
+        match: ['/p/documents', '/p/space', '/p/cover-letter', '/p/bookmarks', '/p/applications', '/p/interviews'],
     },
     {
         key: 'app',
@@ -75,6 +76,7 @@ const ADMIN_ICON = {
     bookmark: 'M6 3h12v18l-6-4-6 4z',
     check: 'M9 4h6v3H9zM7 5H5v16h14V5h-2M9 14l2 2 4-4',
     phone: 'M7 3h10v18H7zM11 18h2',
+    mic: 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6',
     alert: 'M12 3l10 18H2zM12 10v5M12 18h.01',
     bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0',
     pulse: 'M3 12h4l3-7 4 14 3-7h4',

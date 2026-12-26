@@ -1,0 +1,28 @@
+/* 모의 면접 (/p/interviews) — 색 · 카드 · 버튼은 공통 스타일을 쓰고, 여기에는 배치만 둔다 */
+.iv-count { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 700; color: var(--ink-2); white-space: nowrap; }
+.iv-count .input { width: 100px; }
+.iv-app { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.iv-error { color: var(--red); }
+
+/* 간격은 pf-stack이 정하므로 카드끼리 붙는 여백은 없앤다 */
+.pf-stack.iv-stack > [class] { margin-top: 0; }
+.iv-progress { display: flex; align-items: center; gap: 14px; }
+.iv-progress .progress { flex: 1; }
+.pf-card h2.iv-question { margin: 12px 0 16px; line-height: 1.6; overflow-wrap: anywhere; }
+.iv-answer { min-height: 180px; line-height: 1.7; margin-bottom: 6px; }
+.iv-send { justify-content: flex-end; margin-top: 6px; }
+.iv-text { margin: 6px 0 0; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.iv-gap { margin-top: 18px; }
+.iv-points { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.iv-points li { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: start; gap: 10px; }
+.iv-points .badge { text-align: center; }
+.iv-summary { display: flex; align-items: center; gap: 28px; }
+.iv-score { flex-shrink: 0; min-width: 140px; text-align: center; }
+.iv-category { display: grid; grid-template-columns: 130px minmax(0, 1fr) 48px; align-items: center; gap: 14px; padding: 8px 0; }
+.iv-category > b:last-child { text-align: right; }
+
+@media (max-width: 680px) {
+  .iv-summary { flex-direction: column; align-items: stretch; gap: 16px; }
+  .iv-category { grid-template-columns: 96px minmax(0, 1fr) 44px; }
+}

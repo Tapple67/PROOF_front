@@ -557,7 +557,7 @@ export function EvidencePage() {
 
             <div className="split left">
                 <div className="card">
-                    <CardHead title="매칭률" sub="근거가 연결된 요건 ÷ 평가 요건 수" />
+                    <CardHead title="매칭률" sub="충족 1점 · 보완 필요 0.5점 · 필수 요건은 2배로 계산" />
                     <VerdictSummary
                         results={a.results}
                         rate={a.matchRate ?? 0}
@@ -602,7 +602,7 @@ export function Compare() {
                     <CardHead title="수정 전" sub={`분석 #${b.analysisId} · ${b.versions.join(' · ')}`} />
                     <div className="rate-box">
                         <Rate value={b.matchRate} />
-                        <div className="small muted">충족 {b.matchedCount} ÷ {b.evaluatedCount}</div>
+                        <div className="small muted">충족 {b.matchedCount} / 평가 {b.evaluatedCount}</div>
                     </div>
                 </div>
                 <div style={{ alignSelf: 'center', fontSize: 30, color: 'var(--blue)' }}>→</div>
@@ -610,7 +610,7 @@ export function Compare() {
                     <CardHead title="수정 후" sub={`분석 #${a.analysisId} · ${a.versions.join(' · ')}`} />
                     <div className="rate-box">
                         <Rate value={a.matchRate} />
-                        <div className="small muted">충족 {a.matchedCount} ÷ {a.evaluatedCount}</div>
+                        <div className="small muted">충족 {a.matchedCount} / 평가 {a.evaluatedCount}</div>
                     </div>
                 </div>
             </div>

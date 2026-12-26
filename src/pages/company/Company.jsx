@@ -1404,7 +1404,7 @@ export function Submission() {
                         <div className="rate-box">
                             {app.matchRate != null ? <Rate value={app.matchRate} /> : <span className="rate big muted">-</span>}
                             <div className="small muted">
-                                충족 {app.matched ?? '-'} ÷ 평가 요건 {app.evaluated ?? '-'}
+                                충족 {app.matched ?? '-'} / 평가 {app.evaluated ?? '-'}
                             </div>
                         </div>
                         <div className="small muted" style={{ textAlign: 'center' }}>분석 #{app.analysisId ?? '-'}</div>

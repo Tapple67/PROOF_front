@@ -179,6 +179,51 @@
 }
 .cb-menu:hover { background: var(--blue-line); }
 
+/* 챗봇이 대신 조회한 공고 카드 — 제목 길이와 관계없이 폭을 같게 */
+.cb-bot-col-cards { width: 82%; }
+.cb-bot-col-cards .cb-bot { align-self: flex-start; }
+.cb-cards { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.cb-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 10px 13px;
+  border: 1px solid var(--blue-line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.cb-card:hover:not(:disabled) { background: var(--blue-weak); }
+.cb-card:disabled { cursor: default; opacity: 0.65; }
+.cb-card small { color: #7a8a99; font-size: 12px; }
+.cb-card b { font-size: 13.5px; line-height: 1.4; }
+.cb-card-info { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; color: #7a8a99; font-size: 12px; }
+.cb-card-info em { color: var(--blue-dark); font-style: normal; font-weight: 700; }
+
+/* 작업 버튼 (관심 등록 · 확인 · 취소) */
+.cb-confirm { display: flex; gap: 6px; }
+.cb-act {
+  padding: 6px 14px;
+  border: 1px solid var(--blue-line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--blue-dark);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.cb-cards .cb-act { margin-top: 5px; }
+.cb-act:hover:not(:disabled) { background: var(--blue-weak); }
+.cb-act-main { border-color: var(--navy); background: var(--navy); color: #fff; }
+.cb-act-main:hover:not(:disabled) { background: var(--blue-dark); }
+.cb-act:disabled { opacity: 0.5; cursor: default; }
+
 /* 답변 기다리는 중 … */
 .cb-typing { display: inline-flex; align-items: center; gap: 10px; padding: 12px 14px; }
 .cb-dots { display: inline-flex; gap: 4px; }
@@ -409,6 +454,7 @@
 .cb-teaser-body b,
 .cb-fab,
 .cb-menu,
+.cb-act,
 .cb-chip,
 .cb-input button,
 .cb-undo button,

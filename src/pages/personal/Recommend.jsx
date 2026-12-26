@@ -251,6 +251,8 @@ export function RecommendOutcome() {
     const [recommendation, setRecommendation] = useState(null);
     const [error, setError] = useState('');
     const [attempt, setAttempt] = useState(0);
+    const [loadingMore, setLoadingMore] = useState(false);
+    const [moreError, setMoreError] = useState('');
     // 개발 모드(StrictMode)에서 같은 추천 요청이 두 번 저장되지 않게 막는다.
     const requested = useRef(-1);
 
@@ -268,6 +270,18 @@ export function RecommendOutcome() {
     if (!versionIds?.length) return <Navigate to="/p/recommend" replace />;
 
     const results = recommendation?.results ?? [];
+    // 더 받은 공고의 매칭률이 더 높을 수 있어, '가장 잘 맞아요'는 순서가 아니라 매칭률로 정한다.
+    const best = results.reduce((top, posting) => (Number(posting.matchRate ?? -1) > Number(top?.matchRate ?? -1) ? posting : top), null);
+
+    // 보여준 공고를 뺀 다음 공고를 받아 목록 아래에 붙인다.
+    const loadMore = () => {
+        setLoadingMore(true);
+        setMoreError('');
+        recommendPostings(versionIds, results.map(posting => posting.postingId))
+            .then(more => setRecommendation(current => ({ ...more, results: [...current.results, ...more.results] })))
+            .catch(failure => setMoreError(failure.message || '공고를 더 추천받지 못했어요.'))
+            .finally(() => setLoadingMore(false));
+    };
 
     return (
         <div className="pf-result">
@@ -305,11 +319,26 @@ export function RecommendOutcome() {
             )}
 
             {results.length > 0 && (
-                <section className="pf-recs" aria-label="추천 결과, 매칭률 높은 순">
+                <section className="pf-recs" aria-label="추천 결과, 추천받은 5개씩 매칭률 높은 순">
                     {results.map((posting, index) => (
-                        <RecommendCard key={posting.postingId} posting={posting} index={index} versionIds={versionIds} />
+                        <RecommendCard key={posting.postingId} posting={posting} index={index % 5} best={posting === best} versionIds={versionIds} />
                     ))}
                 </section>
+            )}
+
+            {loadingMore && (
+                <div className="pf-wait" role="status" style={{ marginTop: 14 }}>
+                    <span className="pf-pulse" aria-hidden="true"><i /><i /><i /></span>
+                    <b>다음 공고와 비교하고 있어요</b>
+                </div>
+            )}
+
+            {moreError && <p role="alert" style={{ textAlign: 'center' }}>{moreError}</p>}
+
+            {recommendation?.hasMore && !loadingMore && (
+                <div style={{ marginTop: 20, textAlign: 'center' }}>
+                    <button type="button" className="btn" onClick={loadMore}>더 추천받기</button>
+                </div>
             )}
         </div>
     );
@@ -389,11 +418,10 @@ function Fireworks() {
     );
 }
 
-function RecommendCard({ posting, index, versionIds }) {
+function RecommendCard({ posting, index, best, versionIds }) {
     const organization = posting.orgName || '기업';
     const detailPath = '/p/postings/' + posting.postingId;
     const rate = posting.matchRate == null ? null : Math.round(Number(posting.matchRate));
-    const best = index === 0 && rate != null;
     const perfect = rate === 100;
 
     return (

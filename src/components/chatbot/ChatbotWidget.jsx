@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { sendChat } from '../../api/chatApi';
+import { runChatAction, sendChat } from '../../api/chatApi';
 import { getLoginUser } from '../../api/http';
 import raccoonFace from '../../assets/raccoon_face.svg';
 import raccoonFull from '../../assets/raccoon_full.svg';
@@ -13,6 +13,8 @@ const MENU_PATH = {
     COVER_LETTER: '/p/cover-letter',
     MY_DOCUMENTS: '/p/documents',
     APPLICATIONS: '/p/applications',
+    POSTINGS: '/p/postings',
+    BOOKMARKS: '/p/bookmarks',
     COMPANY_HOME: '/c',
     POSTING_NEW: '/c/postings/new',
     APPLICANTS: '/c/applicants',
@@ -27,6 +29,8 @@ const PAGE_NAME = [
     [/^\/p\/recommend\/result/, '공고 추천 - 추천 결과'],
     [/^\/p\/recommend/, '공고 추천 - 자료 고르기'],
     [/^\/p\/postings\/[^/]+/, '공고 상세'],
+    [/^\/p\/postings/, '공고 목록'],
+    [/^\/p\/bookmarks/, '관심 공고'],
     [/^\/p\/cover-letter/, '자소서 첨삭'],
     [/^\/p\/applications/, '지원 내역'],
     [/^\/c\/?$/, '채용 홈'],
@@ -34,9 +38,12 @@ const PAGE_NAME = [
     [/^\/c\/applicants/, '지원자'],
 ];
 
-function pageLabel(pathname) {
+// 기업 화면은 고른 공고 번호가 주소 뒤(?postingId=)에 있어 그것만 붙인다
+function pageLabel({ pathname, search }) {
     const found = PAGE_NAME.find(([pattern]) => pattern.test(pathname));
-    return found ? `${found[1]} 화면 (${pathname})` : pathname;
+    const posting = pathname.startsWith('/c/') ? search.match(/[?&](postingId=\d+)/) : null;
+    const path = posting ? `${pathname}?${posting[1]}` : pathname;
+    return found ? `${found[1]} 화면 (${path})` : path;
 }
 
 const TEXT = {
@@ -45,14 +52,16 @@ const TEXT = {
         sub: '사이트 이용 방법을 안내해 드려요',
         greeting: name => `안녕하세요, ${name}님! 공고 추천·내 자료·자소서 첨삭 사용법을 안내해 드려요.`,
         teaser: '자료 올리기나 매칭률이 궁금하면 물어보세요!',
-        suggestions: ['내 자료는 어떻게 올려요?', '매칭률은 어떻게 계산돼요?', '자소서 첨삭은 어떻게 해요?'],
+        suggestions: ['백엔드 신입 공고 찾아 줘', '내가 지원한 공고 상태 알려 줘', '관심 공고 보여 줘', '자소서 첨삭은 어떻게 해요?'],
+        foot: 'PROOF 이용 안내와 공고 찾기·관심 공고 관리를 도와드려요',
     },
     COMPANY: {
         eyebrow: 'PROOF HELP · 기업',
         sub: '공고 등록과 지원자 확인을 도와드려요',
         greeting: name => `안녕하세요, ${name}님! 공고 등록·지원자 확인 방법을 안내해 드려요.`,
         teaser: '공고 등록이나 지원자 확인이 궁금하면 물어보세요!',
-        suggestions: ['공고는 어떻게 등록해요?', '매칭률은 어떻게 계산돼요?', '기업 승인은 어떻게 돼요?'],
+        suggestions: ['우리 회사 공고 보여 줘', '지원자 보여 줘', '공고는 어떻게 등록해요?', '매칭률은 어떻게 계산돼요?'],
+        foot: 'PROOF 이용 안내와 우리 회사 공고·지원자 조회를 도와드려요',
     },
 };
 
@@ -133,6 +142,55 @@ function renderText(text) {
     ));
 }
 
+// 공고 카드의 마감일 (예: 2026-12-31T23:59 → ~12.31)
+function closeLabel(closeAt) {
+    return closeAt ? `~${closeAt.slice(5, 10).replace('-', '.')}` : null;
+}
+
+// 카드에 붙는 작업 버튼 이름
+const ACTION_LABEL = { BOOKMARK_ADD: '관심 등록', BOOKMARK_DELETE: '관심 해제', POSTING_APPLICANTS: '지원자 보기' };
+
+// 카드를 누르면 열 화면 (kind 는 Spring ChatDto.ItemKind)
+const ITEM_PATH = {
+    POSTING: id => `/p/postings/${id}`,
+    MY_POSTING: id => `/c/applicants?postingId=${id}`,
+    MY_DRAFT: id => `/c/postings/new?postingId=${id}`,
+    APPLICANT: id => `/c/applications/${id}`,
+};
+
+// 챗봇이 대신 조회한 결과 카드. 게시가 끝난 공고는 상세 화면이 없어 누를 수 없다.
+// used: 이미 누른 작업의 카드 번호 (한 번 누른 버튼은 다시 누를 수 없다)
+function ResultCards({ items, used, busy, onOpen, onAction }) {
+    return (
+        <ul className="cb-cards">
+            {items.map(item => (
+                <li key={item.id}>
+                    <button type="button" className="cb-card" disabled={!item.open} onClick={() => onOpen(item)}>
+                        {item.orgName && <small>{item.orgName}</small>}
+                        <b>{item.title}</b>
+                        <span className="cb-card-info">
+                            <em>{item.status}</em>
+                            {closeLabel(item.closeAt) && <span>{closeLabel(item.closeAt)}</span>}
+                            {item.note && <span>{item.note}</span>}
+                            {!item.open && <span>게시가 끝난 공고예요</span>}
+                        </span>
+                    </button>
+                    {ACTION_LABEL[item.action] && (
+                        <button
+                            type="button"
+                            className="cb-act"
+                            disabled={busy || used.includes(item.id)}
+                            onClick={() => onAction(item.action, item.id)}
+                        >
+                            {ACTION_LABEL[item.action]}
+                        </button>
+                    )}
+                </li>
+            ))}
+        </ul>
+    );
+}
+
 // 프구리와 어울리는 너구리 쓰레기통 (귀 달린 뚜껑 · 얼굴 · 볼터치, 색은 마스코트와 같게)
 // 위에 올리면 뚜껑이 열리고 웃는 눈으로 바뀐다 (CSS: .cb-trash-over)
 function TrashIcon() {
@@ -203,14 +261,19 @@ export default function ChatbotWidget({ role }) {
     const fabDragRef = useRef(null);
     const trashRef = useRef(null);
     const overTrashRef = useRef(false);
+    const actingRef = useRef(false); // 작업 버튼을 빠르게 두 번 눌러도 한 번만 보낸다
     const fabMovedRef = useRef(false); // 방금 끌었으면 이어지는 클릭(열기)을 무시한다
     const location = useLocation();
     const navigate = useNavigate();
 
-    // 새 메시지가 오면 맨 아래로
+    // 새 답변은 첫 줄부터 보이게, 그 밖에는(내 질문 · 기다리는 중) 맨 아래로
     useEffect(() => {
         const list = listRef.current;
-        if (list) list.scrollTop = list.scrollHeight;
+        if (!list) return;
+        const answer = !loading && messages.at(-1)?.from === 'bot' ? list.lastElementChild : null;
+        list.scrollTop = answer
+            ? list.scrollTop + answer.getBoundingClientRect().top - list.getBoundingClientRect().top - 12
+            : list.scrollHeight;
     }, [messages, loading, open]);
 
     // 답이 늦어지면 로딩 문구를 바꾼다
@@ -507,8 +570,15 @@ export default function ChatbotWidget({ role }) {
         setLoading(true);
 
         try {
-            const data = await sendChat({ message, history, page: pageLabel(location.pathname) });
-            setMessages(prev => [...prev, { from: 'bot', text: data.answer, menus: data.menus || [] }]);
+            const data = await sendChat({ message, history, page: pageLabel(location) });
+            setMessages(prev => [...prev, {
+                from: 'bot',
+                text: data.answer,
+                menus: data.menus || [],
+                items: data.items || [],
+                confirm: data.confirm || null,
+                used: [],
+            }]);
             if (data.suggestions?.length) setSuggestions(data.suggestions);
         } catch (err) {
             const failText = err?.status === 0
@@ -519,6 +589,35 @@ export default function ChatbotWidget({ role }) {
             setLoading(false);
             inputRef.current?.focus();
         }
+    }
+
+    // 누른 버튼을 잠그거나(on) 다시 누를 수 있게 푼다
+    function markUsed(target, id, on) {
+        const change = m => ({ ...m, used: on ? [...m.used, id] : m.used.filter(usedId => usedId !== id) });
+        setMessages(prev => prev.map((m, i) => (i === target ? change(m) : m)));
+    }
+
+    // 사용자가 [확인]이나 카드 버튼을 누른 작업을 실행하고 결과를 말풍선으로 보여 준다
+    async function act(index, action, targetId) {
+        if (actingRef.current || loading) return;
+        actingRef.current = true;
+        markUsed(index, targetId, true);
+        setLoading(true);
+        try {
+            const data = await runChatAction({ action, targetId });
+            setMessages(prev => [...prev, { from: 'bot', text: data.answer, menus: data.menus, items: data.items, used: [] }]);
+        } catch {
+            markUsed(index, targetId, false);
+            setMessages(prev => [...prev, { from: 'bot', text: '처리하지 못했어요. 잠시 후 다시 눌러 주세요.', error: true }]);
+        } finally {
+            actingRef.current = false;
+            setLoading(false);
+        }
+    }
+
+    function cancel(index, targetId) {
+        markUsed(index, targetId, true);
+        setMessages(prev => [...prev, { from: 'bot', text: '알겠어요. 그대로 둘게요.' }]);
     }
 
     function reset() {
@@ -612,7 +711,7 @@ export default function ChatbotWidget({ role }) {
                                     {isBig ? '⤡' : '⤢'}
                                 </button>
                             )}
-                            <button type="button" onClick={reset} aria-label="새 대화" title="새 대화">↺</button>
+                            <button type="button" onClick={reset} disabled={loading} aria-label="새 대화" title="새 대화">↺</button>
                             <button type="button" onClick={() => setOpen(false)} aria-label="닫기" title="닫기">✕</button>
                         </div>
                     </header>
@@ -625,10 +724,39 @@ export default function ChatbotWidget({ role }) {
                         ) : (
                             <div key={i} className="cb-row">
                                 <img className="cb-avatar" src={raccoonFace} alt="" />
-                                <div className="cb-bot-col">
+                                <div className={`cb-bot-col${m.items?.length ? ' cb-bot-col-cards' : ''}`}>
                                     <div className={`cb-bubble cb-bot${m.error ? ' cb-error' : ''}`}>
                                         {renderText(m.text)}
                                     </div>
+                                    {m.items?.length > 0 && (
+                                        <ResultCards
+                                            items={m.items}
+                                            used={m.used}
+                                            busy={loading}
+                                            onOpen={item => navigate(ITEM_PATH[item.kind](item.id))}
+                                            onAction={(action, id) => act(i, action, id)}
+                                        />
+                                    )}
+                                    {m.confirm && (
+                                        <div className="cb-confirm" role="group" aria-label={`${m.confirm.label} ${ACTION_LABEL[m.confirm.action]}`}>
+                                            <button
+                                                type="button"
+                                                className="cb-act cb-act-main"
+                                                disabled={loading || m.used.includes(m.confirm.targetId)}
+                                                onClick={() => act(i, m.confirm.action, m.confirm.targetId)}
+                                            >
+                                                확인
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className="cb-act"
+                                                disabled={loading || m.used.includes(m.confirm.targetId)}
+                                                onClick={() => cancel(i, m.confirm.targetId)}
+                                            >
+                                                취소
+                                            </button>
+                                        </div>
+                                    )}
                                     {m.menus?.some(link => MENU_PATH[link.menu] !== location.pathname) && (
                                         <div className="cb-menus">
                                             {m.menus.filter(link => MENU_PATH[link.menu] !== location.pathname).map(link => (
@@ -676,7 +804,7 @@ export default function ChatbotWidget({ role }) {
                         />
                         <button type="submit" disabled={loading || !input.trim()}>전송</button>
                     </form>
-                    <p className="cb-foot">PROOF 이용 안내만 답해요</p>
+                    <p className="cb-foot">{text.foot}</p>
                 </section>
             )}
 

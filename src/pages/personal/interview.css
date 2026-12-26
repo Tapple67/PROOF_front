@@ -11,6 +11,11 @@
 .pf-card h2.iv-question { margin: 12px 0 16px; line-height: 1.6; overflow-wrap: anywhere; }
 .iv-answer { min-height: 180px; line-height: 1.7; margin-bottom: 6px; }
 .iv-send { justify-content: flex-end; margin-top: 6px; }
+.iv-mic { margin-right: auto; font-variant-numeric: tabular-nums; }
+.iv-rec { width: 9px; height: 9px; border-radius: 50%; background: var(--red); animation: pf-beat 1.2s ease-in-out infinite; }
+.iv-listen { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.iv-auto { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); cursor: pointer; }
+.iv-auto input { accent-color: var(--blue); }
 .iv-text { margin: 6px 0 0; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .iv-gap { margin-top: 18px; }
@@ -23,6 +28,7 @@
 .iv-category > b:last-child { text-align: right; }
 
 @media (max-width: 680px) {
+  .iv-send .iv-mic { flex: 1 0 100%; }
   .iv-summary { flex-direction: column; align-items: stretch; gap: 16px; }
   .iv-category { grid-template-columns: 96px minmax(0, 1fr) 44px; }
 }

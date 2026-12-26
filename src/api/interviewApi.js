@@ -21,6 +21,18 @@ export const getInterview = interviewId => request(`${BASE}/${interviewId}`);
 export const submitAnswer = (interviewId, turnId, answer) =>
     request(`${BASE}/${interviewId}/turns/${turnId}/answer`, { method: 'POST', body: { answer } });
 
+// 지금 질문을 읽은 음성 파일(WAV)
+export const getQuestionSpeech = (interviewId, turnId) =>
+    request(`${BASE}/${interviewId}/turns/${turnId}/speech`, { responseType: 'blob' });
+
+// 녹음한 답변을 글로 바꾼다. 제출은 submitAnswer로 따로 한다. 말소리가 없으면 빈 글이 온다.
+export const transcribeAnswer = async (interviewId, turnId, audio) => {
+    const body = new FormData();
+    body.append('audio', audio, 'answer');
+    const { text } = await request(`${BASE}/${interviewId}/turns/${turnId}/transcription`, { method: 'POST', body });
+    return text;
+};
+
 // 남은 질문을 건너뛰고 지금까지 답한 내용으로 결과를 만든다.
 export const finishInterview = interviewId => request(`${BASE}/${interviewId}/finish`, { method: 'POST' });
 

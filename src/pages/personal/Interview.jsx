@@ -2,13 +2,16 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { getMyApplications, rateClass } from '../../api/api';
 import {
-    createInterview, finishInterview, getInterviewResult, getInterviews, submitAnswer, watchInterview,
+    createInterview, finishInterview, getInterviewResult, getInterviews, submitAnswer, transcribeAnswer, watchInterview,
 } from '../../api/interviewApi';
 import { CardHead, MessageSlot, PageHead, Rate, StableLabel } from '../../components/ui';
+import { useQuestionSpeech, useRecorder } from './useInterviewVoice';
 import './interview.css';
 
 const QUESTION_COUNTS = [3, 5, 7, 10];
 const ANSWER_MAX = 5000;
+// 질문을 자동으로 읽을지 기억한다. 끈 적이 없으면 읽는다.
+const AUTO_SPEECH_KEY = 'proof.interviewAutoSpeech';
 
 const STATUS = {
     PREPARING: ['질문 준비 중', 'b-blue'],
@@ -169,14 +172,51 @@ function Waiting({ title, children }) {
     );
 }
 
-// 질문이 바뀌면 key로 새로 만들어 입력칸을 비운다.
-function AnswerForm({ interviewId, question, connected }) {
+const clock = seconds => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+
+// 질문이 바뀌면 key로 새로 만들어 입력칸을 비우고, 읽던 음성과 녹음을 멈춘다.
+function AnswerForm({ interviewId, question, connected, autoSpeech, onAutoSpeech }) {
     const [answer, setAnswer] = useState('');
     const [sending, setSending] = useState(false);
+    const [transcribing, setTranscribing] = useState(false);
+    const [transcribed, setTranscribed] = useState(false);
     const [error, setError] = useState('');
+    const speech = useQuestionSpeech(interviewId, question.turnId, autoSpeech);
+    const recorder = useRecorder(transcribe);
+
+    const recording = recorder.status !== 'idle';
+    const busy = sending || transcribing || recording;
+
+    // 받아쓴 글은 쓰던 답변 뒤에 붙이고, 지원자가 고친 뒤 직접 보내게 한다.
+    async function transcribe(audio) {
+        setTranscribing(true);
+
+        try {
+            const text = await transcribeAnswer(interviewId, question.turnId, audio);
+            if (text) {
+                setAnswer(before => `${before.trimEnd()} ${text}`.trim().slice(0, ANSWER_MAX));
+                setTranscribed(true);
+            } else {
+                setError('목소리가 들리지 않았어요. 다시 녹음해 주세요.');
+            }
+        } catch (failure) {
+            setError(failure.message || '답변을 받아쓰지 못했어요.');
+        } finally {
+            setTranscribing(false);
+        }
+    }
+
+    // 질문 음성이 답변에 섞여 녹음되지 않게 먼저 멈춘다.
+    function record() {
+        speech.stop();
+        setError('');
+        setTranscribed(false);
+        recorder.start();
+    }
 
     async function send(text) {
-        if (sending) return;
+        if (busy) return;
+        speech.stop();
         setSending(true);
         setError('');
 
@@ -189,6 +229,12 @@ function AnswerForm({ interviewId, question, connected }) {
         }
     }
 
+    const failure = error || recorder.error;
+    const guide = !connected ? '연결이 끊겨 다시 연결하고 있어요.'
+        : recording ? '답변을 녹음하고 있어요. 한 번에 3분까지 말할 수 있어요.'
+            : transcribed ? '받아쓴 글이 맞는지 확인하고, 틀린 곳은 고쳐서 보내 주세요.'
+                : speech.error;
+
     return (
         <form
             className="pf-card"
@@ -197,26 +243,60 @@ function AnswerForm({ interviewId, question, connected }) {
             <div className="row">
                 <span className="badge b-blue">질문 {question.questionNo}</span>
                 {question.followUp && <span className="badge b-purple">꼬리 질문</span>}
+                <div className="iv-listen">
+                    <label className="iv-auto">
+                        <input
+                            type="checkbox"
+                            checked={autoSpeech}
+                            disabled={busy}
+                            onChange={event => onAutoSpeech(event.target.checked)}
+                        />
+                        자동으로 읽기
+                    </label>
+                    <button
+                        type="button"
+                        className="btn"
+                        disabled={busy || speech.status === 'loading'}
+                        onClick={speech.status === 'playing' ? speech.stop : speech.play}
+                    >
+                        <StableLabel
+                            labels={['질문 듣기', '준비 중…', '그만 듣기']}
+                            current={{ idle: '질문 듣기', loading: '준비 중…', playing: '그만 듣기' }[speech.status]}
+                        />
+                    </button>
+                </div>
             </div>
             <h2 className="iv-question" id="iv-question">{question.question}</h2>
             <textarea
                 className="input iv-answer"
                 aria-labelledby="iv-question"
-                placeholder="면접에서 말하듯 답변을 적어 주세요."
+                placeholder="마이크로 답하거나 직접 적어 주세요."
                 maxLength={ANSWER_MAX}
                 value={answer}
                 disabled={sending}
+                readOnly={transcribing || recording}
                 autoFocus
                 onChange={event => setAnswer(event.target.value)}
             />
             <MessageSlot>
-                {error ? <p role="alert" className="iv-error">{error}</p>
-                    : !connected ? <p role="status" className="muted">연결이 끊겨 다시 연결하고 있어요.</p>
+                {failure ? <p role="alert" className="iv-error">{failure}</p>
+                    : guide ? <p role="status" className="muted">{guide}</p>
                         : null}
             </MessageSlot>
             <div className="actions iv-send">
-                <button type="button" className="btn pf-btn" disabled={sending} onClick={() => send('')}>모르겠어요</button>
-                <button type="submit" className="btn primary pf-btn" disabled={sending || !answer.trim()}>
+                <button
+                    type="button"
+                    className={`btn pf-btn iv-mic${recording ? ' danger' : ''}`}
+                    disabled={sending || transcribing || recorder.status === 'starting'}
+                    onClick={recorder.status === 'recording' ? recorder.stop : record}
+                >
+                    {recorder.status === 'recording' && <span className="iv-rec" aria-hidden="true" />}
+                    {transcribing ? '받아쓰는 중…'
+                        : recorder.status === 'recording' ? `녹음 끝내기 ${clock(recorder.seconds)}`
+                            : '마이크로 답하기'}
+                </button>
+                <button type="button" className="btn pf-btn" disabled={busy} onClick={() => send('')}>모르겠어요</button>
+                <button type="submit" className="btn primary pf-btn" disabled={busy || !answer.trim()}>
                     <StableLabel labels={['답변 보내기', '보내는 중…']} current={sending ? '보내는 중…' : '답변 보내기'} />
                 </button>
             </div>
@@ -231,6 +311,7 @@ function Room({ interviewId }) {
     const [error, setError] = useState('');
     const [finishing, setFinishing] = useState(false);
     const [finishError, setFinishError] = useState('');
+    const [autoSpeech, setAutoSpeech] = useState(() => localStorage.getItem(AUTO_SPEECH_KEY) !== '0');
 
     useEffect(() => watchInterview(interviewId, {
         onState: setInterview,
@@ -266,6 +347,11 @@ function Room({ interviewId }) {
     const questionNo = current?.questionNo ?? history.at(-1)?.questionNo ?? 0;
     // 꼬리 질문이 나올 수 있어, 다음 질문으로 넘어가야 끝난 것으로 센다.
     const doneCount = Math.max(questionNo - 1, 0);
+
+    function changeAutoSpeech(on) {
+        localStorage.setItem(AUTO_SPEECH_KEY, on ? '1' : '0');
+        setAutoSpeech(on);
+    }
 
     async function finish() {
         const message = history.length > 0
@@ -338,6 +424,8 @@ function Room({ interviewId }) {
                         interviewId={interviewId}
                         question={current}
                         connected={connected}
+                        autoSpeech={autoSpeech}
+                        onAutoSpeech={changeAutoSpeech}
                     />
                 )}
 

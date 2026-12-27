@@ -15,6 +15,7 @@ const MENU_PATH = {
     APPLICATIONS: '/p/applications',
     POSTINGS: '/p/postings',
     BOOKMARKS: '/p/bookmarks',
+    INTERVIEW: '/p/interviews',
     COMPANY_HOME: '/c',
     POSTING_NEW: '/c/postings/new',
     APPLICANTS: '/c/applicants',
@@ -51,9 +52,9 @@ const TEXT = {
     PERSONAL: {
         eyebrow: 'PROOF HELP',
         sub: '공고 찾기와 이용 방법을 도와드려요',
-        greeting: name => `안녕하세요, ${name}님! 공고를 찾거나 지원 내역·관심 공고를 보여 드려요. 사용법도 물어보세요.`,
+        greeting: name => `안녕하세요, ${name}님! 공고를 찾거나 지원 내역·관심 공고·면접 기록을 보여 드려요. 사용법도 물어보세요.`,
         teaser: '"마감 임박 공고 알려 줘"라고 말해 보세요!',
-        suggestions: ['백엔드 신입 공고 찾아 줘', '마감 임박 공고 알려 줘', '내가 지원한 공고 상태 알려 줘', '자소서 첨삭은 어떻게 해요?'],
+        suggestions: ['백엔드 신입 공고 찾아 줘', '마감 임박 공고 알려 줘', '면접 연습하고 싶어', '자소서 첨삭은 어떻게 해요?'],
         foot: 'PROOF 이용 안내와 공고 찾기·관심 공고 관리를 도와드려요',
     },
     COMPANY: {
@@ -154,6 +155,8 @@ const ACTION_LABEL = { BOOKMARK_ADD: '관심 등록', BOOKMARK_DELETE: '관심 �
 // 카드를 누르면 열 화면 (kind 는 Spring ChatDto.ItemKind)
 const ITEM_PATH = {
     POSTING: id => `/p/postings/${id}`,
+    INTERVIEW: id => `/p/interviews/${id}`,
+    INTERVIEW_RESULT: id => `/p/interviews/${id}/result`,
     MY_POSTING: id => `/c/applicants?postingId=${id}`,
     MY_DRAFT: id => `/c/postings/new?postingId=${id}`,
     APPLICANT: id => `/c/applications/${id}`,

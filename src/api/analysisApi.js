@@ -17,9 +17,10 @@ export function matchPostingMaterials(postingId, documentVersionIds) {
 }
 
 // 선택한 자료에 맞는 게시 공고와 공고별 매칭률을 가져온다.
-export function recommendPostings(documentVersionIds) {
+// excludePostingIds: 더 추천받을 때 뺄, 이미 보여준 공고
+export function recommendPostings(documentVersionIds, excludePostingIds = []) {
     return request('/api/v1/recommendations', {
         method: 'POST',
-        body: { documentVersionIds },
+        body: { documentVersionIds, excludePostingIds },
     });
 }

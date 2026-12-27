@@ -49,6 +49,9 @@ function normalize(r, submitted, sourceOf) {
     };
 }
 
+// 누락 판정에는 근거 문장이 없고, 경력 연수가 안 맞을 때만 자료에 적힌 경력이 근거로 함께 온다.
+const isCareerMismatch = (verdict, quote) => verdict === 'NOT_FOUND' && Boolean(quote);
+
 const UNMET_ORDER = { NOT_FOUND: 0, NEEDS_IMPROVEMENT: 1 };
 
 const MARK = {
@@ -129,6 +132,7 @@ function EvidenceRow({ item, open = false, missText }) {
                     <span className="ev-tags">
                         {item.kind && <KindBadge kind={item.kind} />}
                         <VerdictBadge v={item.verdict} />
+                        {isCareerMismatch(item.verdict, item.evidences[0]?.quote) && <span className="badge b-red">경력 조건 안 맞음</span>}
                     </span>
                     <b>{item.content || '-'}</b>
                 </span>
@@ -179,6 +183,7 @@ export function VerdictSummary({ results, rate, matched, evaluated }) {
     ];
     const total = parts.reduce((sum, [, n]) => sum + n, 0);
     const rounded = rate == null ? null : Math.round(Number(rate));
+    const careerMismatch = results.some(r => r.kind === 'REQUIRED' && isCareerMismatch(r.verdict, r.quote));
 
     return (
         <div className="ev-summary">
@@ -186,6 +191,7 @@ export function VerdictSummary({ results, rate, matched, evaluated }) {
                 <b className={`rate ${rateClass(rounded)}`}>{rounded == null ? '-' : `${rounded}%`}</b>
                 <span>충족 {show(matched)} / 평가 {show(evaluated)}</span>
             </div>
+            {careerMismatch && <div><span className="badge b-red">경력 조건 안 맞음</span></div>}
             <div
                 className="ev-bar"
                 role="img"

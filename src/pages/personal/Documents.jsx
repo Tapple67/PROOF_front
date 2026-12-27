@@ -10,10 +10,16 @@ const types = {
     GITHUB: 'GitHub',
 };
 
+// 추출이 끝난 자료는 표시하지 않고, 확인이 필요한 상태만 보여 준다.
 const statuses = {
-    PENDING: ['추출 대기', 'b-yellow'],
-    DONE: ['추출 완료', 'b-green'],
-    FAILED: ['추출 실패', 'b-red'],
+    PENDING: ['추출 대기', 'var(--yellow)'],
+    FAILED: ['추출 실패', 'var(--red)'],
+};
+
+const icons = {
+    RESUME: <><path d="M6 3h8l4 4v14H6z" /><path d="M9 12h6M9 16h6" /></>,
+    PORTFOLIO: <><path d="M4 8h16v11H4z" /><path d="M9 8V5h6v3M4 13h16" /></>,
+    GITHUB: <path d="M9 7l-5 5 5 5M15 7l5 5-5 5" />,
 };
 
 // 추출 대기 중인 자료가 있으면 3초마다 확인하고, 3분 동안 변화가 없으면 멈춘다.
@@ -22,16 +28,25 @@ const MAX_CHECKS = 60;
 
 const formatDate = value => (value ? value.slice(0, 10).replaceAll('-', '.') : '');
 
+function Status({ value }) {
+    const [label, color] = statuses[value] ?? [];
+    return label ? <span className="pf-state" style={{ color }}>{label}</span> : null;
+}
+
 export default function Documents() {
     const [docs, setDocs] = useState([]);
     const [loading, setLoading] = useState(true);
     const [listError, setListError] = useState('');
     const [detail, setDetail] = useState(null);
+    const [detailError, setDetailError] = useState('');
+    const [detailTry, setDetailTry] = useState(0);
+    // 고른 종류 탭과 자료. 고르지 않았거나 고른 자료가 지워졌으면 첫 번째 것을 보여 준다.
+    const [tab, setTab] = useState(null);
+    const [selectedId, setSelectedId] = useState(null);
     // 올리기 창: null이면 닫힘, { mode, doc }이면 새 자료 · 새 버전 · 제목 수정
     const [editor, setEditor] = useState(null);
     const [actionError, setActionError] = useState('');
     const [busy, setBusy] = useState(false);
-    const [filter, setFilter] = useState('ALL');
     const [toast, show] = useToast();
 
     async function loadDocuments() {
@@ -49,6 +64,24 @@ export default function Documents() {
     useEffect(() => {
         loadDocuments();
     }, []);
+
+    const docType = tab ?? Object.keys(types).find(type => docs.some(doc => doc.docType === type)) ?? 'RESUME';
+    const tabDocs = docs.filter(doc => doc.docType === docType);
+    const selected = tabDocs.find(doc => doc.documentId === selectedId) ?? tabDocs[0];
+    const currentId = selected?.documentId;
+
+    // 고른 자료의 버전 기록을 불러온다. 그 사이 다른 자료를 고르면 먼저 보낸 결과는 버린다.
+    useEffect(() => {
+        if (!currentId) return;
+        let active = true;
+        setDetailError('');
+        getDocument(currentId)
+            .then(result => { if (active) setDetail(result); })
+            .catch(error => { if (active) setDetailError(error.message); });
+        return () => {
+            active = false;
+        };
+    }, [currentId, detailTry]);
 
     const pendingIds = docs
         .filter(doc => doc.latestVersion?.parseStatus === 'PENDING')
@@ -103,22 +136,12 @@ export default function Documents() {
         setDetail(current => current?.documentId === result.documentId ? result : current);
         show(message);
         await loadDocuments();
+        selectDocument(result);
     }
 
-    async function toggleVersions(documentId) {
-        if (detail?.documentId === documentId) {
-            setDetail(null);
-            return;
-        }
-        setBusy(true);
-        setActionError('');
-        try {
-            setDetail(await getDocument(documentId));
-        } catch (error) {
-            setActionError(error.message);
-        } finally {
-            setBusy(false);
-        }
+    function selectDocument(doc) {
+        setTab(doc.docType);
+        setSelectedId(doc.documentId);
     }
 
     async function downloadOriginal(documentId, version) {
@@ -160,6 +183,7 @@ export default function Documents() {
                 throw new Error(body?.error?.message || '자료를 삭제하지 못했어요.');
             }
             setDetail(current => current?.documentId === doc.documentId ? null : current);
+            setTab(doc.docType);
             show('자료를 삭제했어요.');
             await loadDocuments();
         } catch (error) {
@@ -169,168 +193,134 @@ export default function Documents() {
         }
     }
 
-    const counts = docs.reduce((acc, doc) => {
-        const status = doc.latestVersion?.parseStatus;
-        if (status === 'DONE') acc.done += 1;
-        if (status === 'PENDING') acc.pending += 1;
-        return acc;
-    }, { done: 0, pending: 0 });
-
-    const visibleDocs = filter === 'ALL' ? docs : docs.filter(doc => doc.docType === filter);
-    const latestNo = detail ? Math.max(0, ...detail.versions.map(v => v.versionNo ?? 0)) : 0;
+    const failedDocs = docs.filter(doc => doc.latestVersion?.parseStatus === 'FAILED');
+    const latest = selected?.latestVersion;
+    const isGithub = docType === 'GITHUB';
+    const versions = detail && detail.documentId === currentId
+        ? [...detail.versions].sort((a, b) => b.versionNo - a.versionNo)
+        : null;
 
     return (
-        <div className="pf-narrow">
+        <div className="pf-mid">
             <div className="pf-head">
-                <div className="row" style={{ flexWrap: 'wrap' }}>
+                <div className="row" style={{ flexWrap: 'wrap', gap: 16 }}>
                     <h1 className="pf-h1">내 자료</h1>
-                    {docs.length > 0 && (
-                        <div className="pf-chips">
-                            <span className="badge b-gray">등록 {docs.length}</span>
-                            <span className="badge b-green">사용 가능 {counts.done}</span>
-                            {counts.pending > 0 && <span className="badge b-yellow">추출 대기 {counts.pending}</span>}
-                        </div>
+                    {failedDocs.length > 0 && (
+                        <button type="button" className="pf-link danger"
+                            onClick={() => selectDocument(failedDocs[(failedDocs.indexOf(selected) + 1) % failedDocs.length])}>
+                            추출 실패 {failedDocs.length}개 보기
+                        </button>
                     )}
                 </div>
                 <button type="button" className="btn primary pf-strong pf-btn"
-                    onClick={() => setEditor({ mode: 'create' })}>+ 자료 올리기</button>
+                    onClick={() => setEditor({ mode: 'create', docType })}>자료 올리기</button>
             </div>
 
-            <section className="pf-card" aria-labelledby="list-title">
-                <div className="row" style={{ flexWrap: 'wrap', marginBottom: 16 }}>
-                    <h2 id="list-title">등록한 자료</h2>
-                    <span className="spacer" />
-                    <div className="pf-filter pf-chips" role="group" aria-label="종류로 거르기">
-                        {[['ALL', '전체'], ...Object.entries(types)].map(([value, label]) => (
-                            <button
-                                key={value}
-                                type="button"
-                                className="btn"
-                                aria-pressed={filter === value}
-                                onClick={() => setFilter(value)}
-                            >
-                                {label}
-                            </button>
-                        ))}
-                    </div>
+            {/* 처리 오류 · 불러오는 중 문구가 같은 자리를 써서, 나타나도 목록이 밀리지 않는다 */}
+            <MessageSlot style={{ marginBottom: 10 }}>
+                {actionError && <p role="alert" style={{ color: 'var(--red)' }}>{actionError}</p>}
+                {!actionError && loading && <p role="status">자료를 불러오는 중이에요.</p>}
+            </MessageSlot>
+            {!loading && listError && (
+                <div role="alert">
+                    <p>{listError}</p>
+                    <button type="button" className="btn" onClick={loadDocuments}>다시 불러오기</button>
                 </div>
+            )}
 
-                {/* 처리 오류 · 불러오는 중 문구가 같은 자리를 써서, 나타나도 목록이 밀리지 않는다 */}
-                <MessageSlot style={{ marginBottom: 10 }}>
-                    {actionError && <p role="alert" style={{ color: 'var(--red)' }}>{actionError}</p>}
-                    {!actionError && loading && <p role="status">자료를 불러오는 중이에요.</p>}
-                </MessageSlot>
-                {!loading && listError && (
-                    <div role="alert">
-                        <p>{listError}</p>
-                        <button type="button" className="btn" onClick={loadDocuments}>다시 불러오기</button>
+            {!listError && (!loading || docs.length > 0) && (
+                <div className="pf-lib">
+                    <div className="side">
+                        <div className="tabs" role="group" aria-label="자료 종류">
+                            {Object.entries(types).map(([value, label]) => (
+                                <button
+                                    key={value}
+                                    type="button"
+                                    aria-pressed={docType === value}
+                                    onClick={() => setTab(value)}
+                                >
+                                    {label} <span>{docs.filter(doc => doc.docType === value).length}</span>
+                                </button>
+                            ))}
+                        </div>
+                        <div className="list">
+                            {tabDocs.map(doc => (
+                                <button
+                                    key={doc.documentId}
+                                    type="button"
+                                    aria-pressed={doc === selected}
+                                    onClick={() => selectDocument(doc)}
+                                >
+                                    <b>{doc.title}</b>
+                                    <Status value={doc.latestVersion?.parseStatus} />
+                                </button>
+                            ))}
+                        </div>
                     </div>
-                )}
-                {!loading && !listError && visibleDocs.length === 0 && (
-                    <div className="empty">
-                        <p>{filter === 'ALL' ? '등록한 자료가 없어요.' : `등록한 ${types[filter]} 자료가 없어요.`}</p>
-                        <button type="button" className="btn pf-btn"
-                            onClick={() => setEditor({ mode: 'create', docType: filter === 'ALL' ? undefined : filter })}>
-                            + 자료 올리기
-                        </button>
-                    </div>
-                )}
 
-                {!loading && !listError && visibleDocs.length > 0 && (
-                    <div className="pf-docs">
-                        {visibleDocs.map(doc => {
-                            const version = doc.latestVersion;
-                            const [status, color] = statuses[version?.parseStatus] ?? ['상태 없음', 'b-gray'];
-                            const canAddVersion = doc.docType === 'RESUME' || doc.docType === 'PORTFOLIO';
-                            const open = detail?.documentId === doc.documentId;
-                            const meta = doc.docType === 'GITHUB'
-                                ? [version?.repoUrl?.replace(/^https?:\/\//, ''), version?.commitSha?.slice(0, 7)]
-                                : [version && `v${version.versionNo}`, version?.fileName, formatDate(version?.createdAt)];
-
-                            return (
-                                <article key={doc.documentId} className={`pf-doc${open ? ' on' : ''}`}>
-                                    <div className="top">
-                                        <span className={`badge ${doc.docType === 'GITHUB' ? 'b-gray' : 'b-blue'}`}>
-                                            {types[doc.docType] ?? doc.docType}
-                                        </span>
-                                        <span className={`badge ${color}`}>{status}</span>
-                                    </div>
-                                    <div>
-                                        <b style={{ fontSize: 15 }}>{doc.title}</b>
-                                        <div className="meta">{meta.filter(Boolean).join(' · ')}</div>
-                                    </div>
-                                    <div className="acts">
-                                        <button
-                                            type="button"
-                                            className="btn"
-                                            aria-expanded={open}
-                                            disabled={busy}
-                                            onClick={() => toggleVersions(doc.documentId)}
-                                        >
-                                            {open ? '버전 닫기' : '버전 보기'}
-                                        </button>
-                                        {canAddVersion && (
-                                            <button type="button" className="btn" disabled={busy}
-                                                onClick={() => setEditor({ mode: 'version', doc })}>새 버전</button>
-                                        )}
-                                    </div>
-                                    <div className="row" style={{ gap: 14 }}>
-                                        <button type="button" className="pf-link" disabled={busy}
-                                            onClick={() => setEditor({ mode: 'rename', doc })}>제목 수정</button>
-                                        <button type="button" className="pf-link danger" disabled={busy}
-                                            onClick={() => deleteDocument(doc)}>삭제</button>
-                                    </div>
-                                </article>
-                            );
-                        })}
-                    </div>
-                )}
-
-                {detail && (
-                    <div className="pf-versions">
-                        <b style={{ color: 'var(--navy)' }}>{detail.title} · 버전 기록</b>
-                        {detail.versions.length === 0 ? (
-                            <p className="muted">등록된 버전이 없어요.</p>
-                        ) : (
-                            <div className="pf-vt-wrap">
-                                <table className="pf-vt">
-                                    <thead>
-                                        <tr>
-                                            <th scope="col" style={{ width: '12%' }}>버전</th>
-                                            <th scope="col" style={{ width: '40%' }}>파일</th>
-                                            <th scope="col" style={{ width: '18%' }}>올린 날</th>
-                                            <th scope="col" style={{ width: '15%' }}>상태</th>
-                                            <th scope="col" style={{ width: '15%', textAlign: 'right' }}>원본</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {detail.versions.map(version => {
-                                            const [status, color] = statuses[version.parseStatus] ?? ['상태 없음', 'b-gray'];
-                                            return (
-                                                <tr key={version.versionId}>
-                                                    <td>
-                                                        <b>v{version.versionNo}</b>
-                                                        {version.versionNo === latestNo && <> <span className="badge b-blue">최신</span></>}
-                                                    </td>
-                                                    <td>{version.fileName || version.repoUrl}</td>
-                                                    <td>{formatDate(version.createdAt)}</td>
-                                                    <td><span className={`badge ${color}`}>{status}</span></td>
-                                                    <td style={{ textAlign: 'right' }}>
-                                                        <button type="button" className="pf-link" disabled={busy}
-                                                            onClick={() => downloadOriginal(detail.documentId, version)}>
-                                                            내려받기
-                                                        </button>
-                                                    </td>
-                                                </tr>
-                                            );
-                                        })}
-                                    </tbody>
-                                </table>
+                    {selected ? (
+                        <section className="detail" aria-labelledby="doc-title">
+                            <div className="title">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                    {icons[docType]}
+                                </svg>
+                                <h2 id="doc-title">{selected.title}</h2>
+                                <Status value={latest?.parseStatus} />
                             </div>
-                        )}
-                    </div>
-                )}
-            </section>
+                            <p className="meta">
+                                {(isGithub
+                                    ? [latest?.repoUrl?.replace(/^https?:\/\//, ''), latest?.commitSha?.slice(0, 7)]
+                                    : [latest?.fileName]).filter(Boolean).join(' · ')}
+                            </p>
+                            {latest?.parseStatus === 'FAILED' && (
+                                <p className="fail">
+                                    내용을 읽지 못해 추천에 쓸 수 없어요. {isGithub ? '저장소를 다시 등록해 주세요.' : '새 버전을 올려 주세요.'}
+                                </p>
+                            )}
+
+                            <div className="vhead">
+                                <h3>버전 기록</h3>
+                                {!isGithub && (
+                                    <button type="button" className="btn pf-btn" disabled={busy}
+                                        onClick={() => setEditor({ mode: 'version', doc: selected })}>새 버전 올리기</button>
+                                )}
+                            </div>
+                            {detailError ? (
+                                <div role="alert">
+                                    <p>{detailError}</p>
+                                    <button type="button" className="btn" onClick={() => setDetailTry(count => count + 1)}>다시 불러오기</button>
+                                </div>
+                            ) : (
+                                <ul className="versions">
+                                    {versions?.map(version => (
+                                        <li key={version.versionId}>
+                                            <b>v{version.versionNo}</b>
+                                            <span className="file">{version.fileName || version.repoUrl}</span>
+                                            <Status value={version.parseStatus} />
+                                            <span className="date">{formatDate(version.createdAt)}</span>
+                                            <button type="button" className="pf-link" disabled={busy}
+                                                onClick={() => downloadOriginal(selected.documentId, version)}>내려받기</button>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+
+                            <div className="acts">
+                                <button type="button" className="pf-link plain" disabled={busy}
+                                    onClick={() => setEditor({ mode: 'rename', doc: selected })}>제목 수정</button>
+                                <button type="button" className="pf-link danger" disabled={busy}
+                                    onClick={() => deleteDocument(selected)}>삭제</button>
+                            </div>
+                        </section>
+                    ) : (
+                        <div className="empty">
+                            <p>등록한 {types[docType]} 자료가 없어요.</p>
+                            <button type="button" className="btn pf-btn"
+                                onClick={() => setEditor({ mode: 'create', docType })}>{types[docType]} 올리기</button>
+                        </div>
+                    )}
+                </div>
+            )}
             {editor && <DocumentUploadDialog {...editor} onClose={() => setEditor(null)} onDone={finishEditor} />}
             {toast}
         </div>

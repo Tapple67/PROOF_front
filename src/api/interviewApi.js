@@ -38,6 +38,9 @@ export const finishInterview = interviewId => request(`${BASE}/${interviewId}/fi
 
 export const getInterviewResult = interviewId => request(`${BASE}/${interviewId}/result`);
 
+// 끝난 면접 기록을 문답 · 점수 · 피드백과 함께 지운다.
+export const deleteInterview = interviewId => request(`${BASE}/${interviewId}`, { method: 'DELETE' });
+
 const wait = (ms, signal) => new Promise(resolve => {
     const timer = setTimeout(resolve, ms);
     signal.addEventListener('abort', () => { clearTimeout(timer); resolve(); }, { once: true });

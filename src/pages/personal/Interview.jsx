@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { getMyApplications, rateClass } from '../../api/api';
 import {
-    createInterview, finishInterview, getInterviewResult, getInterviews, submitAnswer, transcribeAnswer, watchInterview,
+    createInterview, deleteInterview, finishInterview, getInterviewResult, getInterviews, submitAnswer,
+    transcribeAnswer, watchInterview,
 } from '../../api/interviewApi';
 import { CardHead, MessageSlot, PageHead, Rate, StableLabel } from '../../components/ui';
 import { useQuestionSpeech, useRecorder } from './useInterviewVoice';
@@ -10,6 +11,7 @@ import './interview.css';
 
 const QUESTION_COUNTS = [3, 5, 7, 10];
 const ANSWER_MAX = 5000;
+const ITEMS_PER_PAGE = 5;
 // 질문을 자동으로 읽을지 기억한다. 끈 적이 없으면 읽는다.
 const AUTO_SPEECH_KEY = 'proof.interviewAutoSpeech';
 
@@ -37,6 +39,35 @@ const dateTime = value => value.replace('T', ' ').slice(0, 16);
 
 const Badge = ({ of }) => <span className={`badge ${of[1]}`}>{of[0]}</span>;
 
+// 목록을 나눠 보여 준다. 페이지는 주소에 남겨 다른 화면을 보다가 뒤로 가도 보던 곳이 유지된다.
+// 한 화면에 목록이 둘이라 주소에서 쓰는 이름(name)을 다르게 준다.
+function usePaging(items, name) {
+    const [params] = useSearchParams();
+    // 마지막 페이지의 항목이 모두 없어지면 앞 페이지를 보여 준다.
+    const totalPages = Math.max(Math.ceil(items.length / ITEMS_PER_PAGE), 1);
+    const page = Math.min(Math.max(Math.trunc(Number(params.get(name))) || 1, 1), totalPages);
+    const shown = items.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE);
+
+    // 다른 목록의 페이지는 그대로 둔다.
+    const pageLink = number => {
+        const next = new URLSearchParams(params);
+        next.set(name, number);
+        return `?${next}`;
+    };
+    return { shown, page, totalPages, pageLink };
+}
+
+function Pager({ label, page, totalPages, pageLink }) {
+    if (totalPages <= 1) return null;
+    return (
+        <nav className="posting-pager" aria-label={label}>
+            {page > 1 && <Link className="btn" to={pageLink(page - 1)} preventScrollReset>이전</Link>}
+            <span className="small muted" aria-current="page">{page} / {totalPages}</span>
+            {page < totalPages && <Link className="btn" to={pageLink(page + 1)} preventScrollReset>다음</Link>}
+        </nav>
+    );
+}
+
 // ---------------------------------------------------------------- 지원 내역을 골라 시작하는 화면
 export function InterviewHome() {
     const navigate = useNavigate();
@@ -46,6 +77,7 @@ export function InterviewHome() {
     const [startingId, setStartingId] = useState(null);
     const [error, setError] = useState('');
     const [startError, setStartError] = useState('');
+    const { shown: shownApps, ...appPaging } = usePaging(apps ?? [], 'appPage');
 
     useEffect(() => {
         let active = true;
@@ -104,7 +136,7 @@ export function InterviewHome() {
                         <Link className="btn" to="/p/postings">공고 보러 가기</Link>
                     </div>
                 ) : (
-                    apps.map(app => {
+                    shownApps.map(app => {
                         const current = activeOf(app.applicationId);
                         return (
                             <div key={app.applicationId} className="list-row">
@@ -133,29 +165,74 @@ export function InterviewHome() {
                         );
                     })
                 )}
+                {!error && <Pager label="면접 볼 공고 페이지" {...appPaging} />}
             </div>
 
             {interviews.length > 0 && (
-                <div className="card">
-                    <CardHead title="면접 기록" />
-                    {interviews.map(item => (
-                        <div key={item.interviewId} className="list-row">
-                            <div className="iv-app">
-                                <b>{item.postingTitle}</b>
-                                <div className="small muted">{dateTime(item.createdAt)}</div>
-                            </div>
-                            <Badge of={STATUS[item.status]} />
-                            {item.status === 'COMPLETED' && (
-                                <Link className="btn" to={`/p/interviews/${item.interviewId}/result`}>결과 보기</Link>
-                            )}
-                            {ACTIVE.includes(item.status) && (
-                                <Link className="btn" to={`/p/interviews/${item.interviewId}`}>이어서 하기</Link>
-                            )}
-                        </div>
-                    ))}
-                </div>
+                <InterviewRecords
+                    interviews={interviews}
+                    onDeleted={id => setInterviews(items => items.filter(item => item.interviewId !== id))}
+                />
             )}
         </>
+    );
+}
+
+function InterviewRecords({ interviews, onDeleted }) {
+    const { shown, ...paging } = usePaging(interviews, 'page');
+    const [deletingId, setDeletingId] = useState(null);
+    const [error, setError] = useState('');
+
+    async function remove(item) {
+        const message = `‘${item.postingTitle}’ 면접 기록을 삭제할까요?\n질문과 답변, 점수, 피드백이 함께 지워지고 되돌릴 수 없어요.`;
+        if (deletingId !== null || !window.confirm(message)) return;
+        setDeletingId(item.interviewId);
+        setError('');
+
+        try {
+            await deleteInterview(item.interviewId);
+            onDeleted(item.interviewId);
+        } catch (failure) {
+            setError(failure.message || '면접 기록을 삭제하지 못했어요.');
+        } finally {
+            setDeletingId(null);
+        }
+    }
+
+    return (
+        <div className="card">
+            <CardHead title="면접 기록" sub={`모두 ${interviews.length}개`} />
+            {error && <MessageSlot><p role="alert" className="iv-error">{error}</p></MessageSlot>}
+            {shown.map(item => (
+                <div key={item.interviewId} className="list-row">
+                    <div className="iv-app">
+                        <b>{item.postingTitle}</b>
+                        <div className="small muted">{dateTime(item.createdAt)}</div>
+                    </div>
+                    <Badge of={STATUS[item.status]} />
+                    {item.status === 'COMPLETED' && (
+                        <Link className="btn" to={`/p/interviews/${item.interviewId}/result`}>결과 보기</Link>
+                    )}
+                    {ACTIVE.includes(item.status) ? (
+                        <Link className="btn" to={`/p/interviews/${item.interviewId}`}>이어서 하기</Link>
+                    ) : (
+                        <button
+                            type="button"
+                            className="btn danger"
+                            aria-label={`${item.postingTitle} ${dateTime(item.createdAt)} 면접 기록 삭제`}
+                            disabled={deletingId !== null}
+                            onClick={() => remove(item)}
+                        >
+                            <StableLabel
+                                labels={['삭제', '삭제 중…']}
+                                current={deletingId === item.interviewId ? '삭제 중…' : '삭제'}
+                            />
+                        </button>
+                    )}
+                </div>
+            ))}
+            <Pager label="면접 기록 페이지" {...paging} />
+        </div>
     );
 }
 
